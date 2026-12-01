@@ -138,6 +138,19 @@ describe("/projects", () => {
       );
     });
 
+    it("saves a color sent with the new project", async () => {
+      const response = await api
+        .post("/projects")
+        .send({ id: portfolioId, name: "Portfolio", color: "pink" });
+
+      expect(response.status).toBe(201);
+      expect(response.body).toEqual({
+        id: portfolioId,
+        name: "Portfolio",
+        color: "pink",
+      });
+    });
+
     it("answers a repeated identical request with the existing project", async () => {
       const body = { id: portfolioId, name: "Portfolio" };
 
@@ -247,6 +260,51 @@ describe("/projects", () => {
       expect((await readProjectRow(otherUser.id, portfolioId)).name).toBe(
         "Secret",
       );
+    });
+
+    it("changes only the color and keeps the name", async () => {
+      await insertProject({ id: portfolioId, name: "Portfolio" });
+
+      const response = await api
+        .patch(`/projects/${portfolioId}`)
+        .send({ color: "indigo" });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        id: portfolioId,
+        name: "Portfolio",
+        color: "indigo",
+      });
+      expect((await api.get("/projects")).body).toEqual([
+        { id: portfolioId, name: "Portfolio", color: "indigo" },
+      ]);
+    });
+
+    it("keeps the color when only the name changes", async () => {
+      await insertProject({ id: portfolioId, name: "Portfolio", color: "red" });
+
+      const response = await api
+        .patch(`/projects/${portfolioId}`)
+        .send({ name: "Portfolio 2026" });
+
+      expect(response.body).toEqual({
+        id: portfolioId,
+        name: "Portfolio 2026",
+        color: "red",
+      });
+    });
+
+    it("rejects an unknown color or an empty body", async () => {
+      await insertProject({ id: portfolioId, name: "Portfolio" });
+
+      const badColor = await api
+        .patch(`/projects/${portfolioId}`)
+        .send({ color: "#ff0000" });
+      const empty = await api.patch(`/projects/${portfolioId}`).send({});
+
+      expect(badColor.status).toBe(400);
+      expect(empty.status).toBe(400);
+      expect((await readProjectRow(DEV_USER.id, portfolioId)).color).toBeNull();
     });
 
     it("rejects an invalid id or name", async () => {

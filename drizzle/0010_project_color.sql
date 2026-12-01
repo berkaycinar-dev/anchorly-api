@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "color" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_color_check" CHECK ("projects"."color" in ('work', 'growth', 'health', 'personal', 'project', 'other', 'red', 'pink', 'yellow', 'indigo'));

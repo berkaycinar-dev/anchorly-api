@@ -564,14 +564,18 @@ export function buildOpenApiDocument() {
           },
           "/projects/{id}": {
             parameters: [idParameter],
-            patch: operation("Projects", "Rename a project", {
-              requestBody: body(updateProjectSchema),
-              responses: {
-                200: json("Renamed", ref("Project")),
-                400: errors[400],
-                404: errors[404],
+            patch: operation(
+              "Projects",
+              "Rename a project or change its color",
+              {
+                requestBody: body(updateProjectSchema),
+                responses: {
+                  200: json("Updated", ref("Project")),
+                  400: errors[400],
+                  404: errors[404],
+                },
               },
-            }),
+            ),
             delete: operation(
               "Projects",
               "Delete a project and detach its tasks",

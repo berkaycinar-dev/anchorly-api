@@ -9,7 +9,13 @@ import {
 } from "./lastWriteWins.js";
 
 function toProject(row) {
-  return { id: row.id, name: row.name };
+  const project = { id: row.id, name: row.name };
+
+  if (row.color !== null) {
+    project.color = row.color;
+  }
+
+  return project;
 }
 
 function activeProject(userId, id) {
@@ -33,12 +39,12 @@ export async function listProjects(db, userId) {
 export async function createProject(
   db,
   userId,
-  { id, name },
+  { id, name, color = null },
   clientTime = null,
 ) {
   const [created] = await db
     .insert(projects)
-    .values({ userId, id, name, ...stamp(clientTime) })
+    .values({ userId, id, name, color, ...stamp(clientTime) })
     .onConflictDoNothing()
     .returning();
 
@@ -62,12 +68,12 @@ export async function updateProject(
   db,
   userId,
   id,
-  { name },
+  { name, color },
   clientTime = null,
 ) {
   const [updated] = await db
     .update(projects)
-    .set({ name, ...stamp(clientTime) })
+    .set({ name, color, ...stamp(clientTime) })
     .where(and(activeProject(userId, id), notNewerThan(projects, clientTime)))
     .returning();
 

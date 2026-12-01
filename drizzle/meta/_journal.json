@@ -71,6 +71,13 @@
       "when": 1795340969945,
       "tag": "0009_terms_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796137143518,
+      "tag": "0010_project_color",
+      "breakpoints": true
     }
   ]
 }

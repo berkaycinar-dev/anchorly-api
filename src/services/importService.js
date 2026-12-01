@@ -55,10 +55,11 @@ async function findActiveIds(tx, table, userId, ids) {
 }
 
 async function importProjects(tx, userId, items, startedAt) {
-  const rows = items.map(({ id, name }, index) => ({
+  const rows = items.map(({ id, name, color = null }, index) => ({
     userId,
     id,
     name,
+    color,
     createdAt: new Date(startedAt + index),
   }));
 
