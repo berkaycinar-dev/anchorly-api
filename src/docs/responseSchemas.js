@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROJECT_COLORS } from "../constants/projects.js";
 import {
   DASHBOARD_CARD_SIZES,
   FONT_FAMILIES,
@@ -49,6 +50,7 @@ export const settingsResponse = z.strictObject({
 export const projectResponse = z.strictObject({
   id: z.uuid(),
   name: z.string(),
+  color: z.enum(PROJECT_COLORS).optional(),
 });
 
 export const routineResponse = z.strictObject({
