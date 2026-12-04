@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   emailTokens,
+  personalAccessTokens,
   projects,
   routineChecks,
   routines,
@@ -25,10 +26,12 @@ const taskId = "4cbd7450-6231-43eb-96a2-3be6d2b1d532";
 const ownTaskId = "0ddd41bd-4d45-4fa4-8c46-5cf610c1f634";
 const checkDate = "2026-10-28";
 const victimSessionId = "5f1c4d7a-6b8e-4c9f-8a01-b3c4d5e6f708";
+const victimAccessTokenId = "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
 
 const USER_DATA_TABLES = {
   users,
   email_tokens: emailTokens,
+  personal_access_tokens: personalAccessTokens,
   user_settings: userSettings,
   projects,
   routines,
@@ -70,6 +73,14 @@ async function seedVictim(db) {
     tokenHash: "victim-email-token-hash",
     email: victim.email,
     expiresAt: new Date("2026-11-30T00:00:00Z"),
+  });
+  await db.insert(personalAccessTokens).values({
+    id: victimAccessTokenId,
+    userId: victim.id,
+    name: "Victim script",
+    tokenHash: "victim-access-token-hash",
+    prefix: "anc_victim",
+    scopes: ["tasks:read", "tasks:write"],
   });
   await db.insert(sessions).values({
     id: victimSessionId,
@@ -200,6 +211,11 @@ const ATTEMPTS = [
     status: 404,
   },
   {
+    name: "revoke the victim's personal access token",
+    send: (api) => api.delete(`/me/tokens/${victimAccessTokenId}`),
+    status: 404,
+  },
+  {
     name: "sign out every other session",
     send: (api) => api.delete("/me/sessions"),
     status: 204,
@@ -251,6 +267,12 @@ describe("user isolation", () => {
       expect(routineList.body).toEqual([]);
       expect(checkList.body).toEqual([]);
       expect(taskList.body).toEqual([]);
+    });
+
+    it("lists only the current user's personal access tokens", async () => {
+      const response = await api.get("/me/tokens");
+
+      expect(response.body).toEqual([]);
     });
 
     it("lists only the current user's sessions", async () => {

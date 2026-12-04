@@ -26,6 +26,7 @@ The REST API behind [Anchorly](https://github.com/berkaycinar-dev/Anchorly), a t
 - **Account management:** change the display name, password and email address (confirmed with a link sent to the new address; the old address is told about the change), list active sessions and sign out one or all other devices, download all data as JSON, delete the account.
 - **Breached passwords are refused:** new passwords are checked against [Have I Been Pwned](https://haveibeenpwned.com/Passwords) with k-anonymity, so only the first 5 characters of the SHA-1 hash leave the server. If the service cannot be reached, the check is skipped and logged.
 - **Terms acceptance:** sign-up requires `acceptTerms: true` and stores the server's terms version (`src/constants/legal.js`) with the time. The user object has `termsAccepted`; when the version changes it turns `false` and `POST /me/terms` records the new acceptance.
+- **Personal access tokens** for scripts and tools such as an MCP server: `anc_…` tokens with scopes (`tasks:read`, `tasks:write`, `projects:read`, `routines:read`) and an optional lifetime, created and revoked under `/me/tokens` with a signed-in session (see [Personal access tokens](#personal-access-tokens)).
 - **Rate limits** on sign-in, sign-up, token, password and email endpoints, counted per address and, where it matters, per email or per user, plus 600 requests per 15 minutes per user on every data endpoint. Counters are stored in PostgreSQL, so they survive restarts.
 
 **Data**
@@ -61,6 +62,7 @@ The REST API behind [Anchorly](https://github.com/berkaycinar-dev/Anchorly), a t
 | Sessions        | Checked in the database on every request                           | Signing out or deleting the account takes effect at once, not after the access token expires |
 | Email links     | Token in the URL fragment (`#token=`), sent to the API with `POST` | The token never reaches server logs, and email scanners cannot use it up by opening the link |
 | Forgot password | Always `202`, the work runs after the response                     | The answer and its timing never reveal whether an email is registered                        |
+| Access tokens   | `anc_` + 256 random bits, stored only as a SHA-256 hash, scoped    | A leaked token reaches only the data its scopes name, never the account, and can be revoked  |
 
 ---
 
@@ -74,6 +76,23 @@ The REST API behind [Anchorly](https://github.com/berkaycinar-dev/Anchorly), a t
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Browser (default) | `anchorly_refresh` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, limited to `AUTH_COOKIE_PATH`. It never appears in a response body        |
 | Mobile app        | Send `X-Anchorly-Client: mobile` when signing in. The token comes in the body and goes back in the body of `/auth/refresh` and `/auth/logout` |
+
+### Personal access tokens
+
+For scripts and tools (for example the [Anchorly MCP server](https://github.com/berkaycinar-dev/anchorly-mcp)) that should not hold a password or a refresh token.
+
+1. With a signed-in session, `POST /me/tokens` with a name, scopes and an optional `expiresInDays` (7, 30, 90 or 365; `null` never expires). The response contains the full token once; the server keeps only its SHA-256 hash and the first characters (`prefix`) for display.
+2. Send it like an access token: `Authorization: Bearer anc_…`.
+3. `DELETE /me/tokens/{id}` revokes it at once. A user can have at most 10 active tokens.
+
+| Scope           | Allows                                   |
+| --------------- | ---------------------------------------- |
+| `tasks:read`    | `GET /tasks`                             |
+| `tasks:write`   | Create, change, reorder and delete tasks |
+| `projects:read` | `GET /projects`                          |
+| `routines:read` | `GET /routines`, `GET /routines/checks`  |
+
+A request outside the token's scopes gets `403 INSUFFICIENT_SCOPE`. Account, password, email, sessions, settings, export, import, logout and token management always need a signed-in session (`403 SESSION_REQUIRED`), so a token cannot create another token. Failed token attempts are limited per address (20 per 15 minutes), `last_used_at` is written at most every 5 minutes, and the token is never logged. The scope list lives in `src/constants/personalAccessTokens.js`, which also feeds the database `CHECK` and the request schema.
 
 Emails link to the frontend (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). See [Email delivery](#email-delivery) for how they are sent.
 
@@ -223,6 +242,8 @@ The server refuses to start when a value is missing or invalid, and says which o
 | `GET`, `DELETE /me/sessions`                                | List active sessions, sign out every other device             |
 | `DELETE /me/sessions/{id}`                                  | Sign out one session                                          |
 | `GET /me/export`                                            | Download all data as a JSON file (verified email required)    |
+| `GET`, `POST /me/tokens`                                    | List and create personal access tokens                        |
+| `DELETE /me/tokens/{id}`                                    | Revoke a personal access token                                |
 | `GET`, `PATCH /me/settings`                                 | Read and change settings                                      |
 | `GET`, `POST /projects`                                     | List and create projects                                      |
 | `PATCH`, `DELETE /projects/{id}`                            | Rename and delete a project                                   |
@@ -304,6 +325,7 @@ test/             tests and test helpers
 - [x] Security hardening: headers, a general rate limit, persistent counters, breached password check, email change, daily cleanup, dependency audit
 - [x] Terms acceptance recorded on sign-up, with a new acceptance when the terms change
 - [ ] Email delivery to every address (needs a verified domain)
+- [x] Personal access tokens with scopes, for tools such as an MCP server
 
 ---
 

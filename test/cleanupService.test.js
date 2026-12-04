@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   emailTokens,
+  personalAccessTokens,
   projects,
   rateLimits,
   routineChecks,
@@ -179,6 +180,36 @@ describe("cleanup", () => {
     ).toEqual(["login:new"]);
   });
 
+  it("removes personal access tokens 30 days after they expire or are revoked", async () => {
+    const token = (name, fields) => ({
+      userId,
+      name,
+      tokenHash: name,
+      prefix: "anc_abcdef",
+      scopes: ["tasks:read"],
+      ...fields,
+    });
+
+    await testDatabase.db
+      .insert(personalAccessTokens)
+      .values([
+        token("expired-long-ago", { expiresAt: daysAgo(31) }),
+        token("expired-recently", { expiresAt: daysAgo(1) }),
+        token("revoked-long-ago", { revokedAt: daysAgo(31) }),
+        token("revoked-recently", { revokedAt: daysAgo(1) }),
+        token("never-expires", {}),
+      ]);
+
+    const removed = await runCleanup(testDatabase.db, { now: NOW });
+
+    expect(removed.accessTokens).toBe(2);
+    expect(
+      (await testDatabase.db.select().from(personalAccessTokens))
+        .map((row) => row.name)
+        .sort(),
+    ).toEqual(["expired-recently", "never-expires", "revoked-recently"]);
+  });
+
   it("removes nothing from an empty database and says so", async () => {
     await testDatabase.db.delete(sessions).where(eq(sessions.userId, userId));
 
@@ -188,6 +219,7 @@ describe("cleanup", () => {
       routines: 0,
       sessions: 0,
       emailTokens: 0,
+      accessTokens: 0,
       rateLimits: 0,
     });
   });

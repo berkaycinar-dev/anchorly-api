@@ -86,6 +86,7 @@ describe("rate limits", () => {
       passwordCheck: { windowMs: 15 * 60 * 1000, limit: 10 },
       emailChange: { windowMs: 60 * 60 * 1000, limit: 5 },
       confirmEmailChange: { windowMs: 15 * 60 * 1000, limit: 10 },
+      accessTokenAuth: { windowMs: 15 * 60 * 1000, limit: 20 },
     });
 
     const app = createApp({

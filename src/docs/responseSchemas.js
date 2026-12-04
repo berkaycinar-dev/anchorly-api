@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACCESS_TOKEN_SCOPES } from "../constants/personalAccessTokens.js";
 import { PROJECT_COLORS } from "../constants/projects.js";
 import {
   DASHBOARD_CARD_SIZES,
@@ -148,6 +149,29 @@ export const sessionResponse = z.strictObject({
   current: z.boolean().describe("True for the session that sent the request"),
 });
 
+export const accessTokenResponse = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  prefix: z
+    .string()
+    .describe("The first characters of the token, to tell tokens apart"),
+  scopes: z.array(z.enum(ACCESS_TOKEN_SCOPES)),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+  expiresAt: z.iso
+    .datetime()
+    .nullable()
+    .describe("Null when the token never expires"),
+});
+
+export const createdAccessTokenResponse = accessTokenResponse.extend({
+  token: z
+    .string()
+    .describe(
+      "The full token. Returned only in this response; the server keeps only its SHA-256 hash",
+    ),
+});
+
 export const authSessionResponse = z.strictObject({
   user: userResponse,
   accessToken: z.string().describe("JWT for the Authorization header"),
@@ -193,5 +217,7 @@ export const RESPONSE_SCHEMAS = {
   AuthSession: authSessionResponse,
   UserResult: userResultResponse,
   Session: sessionResponse,
+  AccessToken: accessTokenResponse,
+  CreatedAccessToken: createdAccessTokenResponse,
   Export: exportResponse,
 };

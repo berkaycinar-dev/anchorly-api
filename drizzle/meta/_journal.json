@@ -78,6 +78,13 @@
       "when": 1796137143518,
       "tag": "0010_project_color",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796416087490,
+      "tag": "0011_personal_access_tokens",
+      "breakpoints": true
     }
   ]
 }

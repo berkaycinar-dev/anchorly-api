@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   emailTokens,
+  personalAccessTokens,
   projects,
   routineChecks,
   routines,
@@ -296,6 +297,7 @@ describe("account", () => {
         ["tasks", tasks, tasks.userId],
         ["sessions", sessions, sessions.userId],
         ["emailTokens", emailTokens, emailTokens.userId],
+        ["accessTokens", personalAccessTokens, personalAccessTokens.userId],
       ]) {
         counts[name] = (
           await db.select().from(table).where(eq(column, userId))
@@ -314,6 +316,13 @@ describe("account", () => {
         email,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       });
+      await db.insert(personalAccessTokens).values({
+        userId: ali.user.id,
+        name: "Script",
+        tokenHash: "access-token-hash",
+        prefix: "anc_abcdef",
+        scopes: ["tasks:read"],
+      });
       const before = await countRows(ali.user.id);
 
       const response = await as(ali.accessToken)
@@ -331,6 +340,7 @@ describe("account", () => {
         tasks: 0,
         sessions: 0,
         emailTokens: 0,
+        accessTokens: 0,
       });
     });
 

@@ -26,6 +26,7 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 - **Hesap yönetimi:** görünen adı, parolayı ve e-posta adresini değiştirme (yeni adrese giden bağlantıyla onaylanır; eski adrese bilgi verilir), aktif oturumları listeleme ve tek bir oturumu ya da diğer bütün cihazları kapatma, bütün verileri JSON olarak indirme, hesabı silme.
 - **Sızmış parolalar reddedilir:** yeni parolalar k-anonimlikle [Have I Been Pwned](https://haveibeenpwned.com/Passwords) listesinde aranır; sunucudan yalnızca SHA-1 özetinin ilk 5 karakteri çıkar. Servise ulaşılamazsa kontrol atlanır ve günlüğe yazılır.
 - **Koşulların kabulü:** kayıt `acceptTerms: true` ister ve sunucudaki koşul sürümünü (`src/constants/legal.js`) zamanıyla birlikte kaydeder. Kullanıcı nesnesinde `termsAccepted` vardır; sürüm değişince `false` olur ve `POST /me/terms` yeni kabulü kaydeder.
+- **Kişisel erişim token'ları:** betikler ve MCP sunucusu gibi araçlar için. Kapsamlı (`tasks:read`, `tasks:write`, `projects:read`, `routines:read`) ve isteğe bağlı süreli `anc_…` token'lar; oturum açılmışken `/me/tokens` altında oluşturulur ve iptal edilir (bkz. [Kişisel erişim token'ları](#kişisel-erişim-tokenları)).
 - **İstek sınırları:** giriş, kayıt, token, parola ve e-posta uç noktalarında; adres başına ve gerektiği yerde e-posta ya da kullanıcı başına sayılır. Ayrıca bütün veri uç noktalarında kullanıcı başına 15 dakikada 600 istek. Sayaçlar PostgreSQL'de tutulur, sunucu yeniden başlayınca sıfırlanmaz.
 
 **Veriler**
@@ -61,6 +62,7 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 | Oturumlar            | Her istekte veritabanında kontrol edilir                       | Çıkış ya da hesap silme, erişim token'ının süresi dolmasını beklemeden hemen etkili olur         |
 | E-posta bağlantıları | Token adresin `#token=` kısmında, API'ye `POST` ile gönderilir | Token sunucu kayıtlarına düşmez; e-posta tarayıcıları bağlantıyı açarak token'ı harcayamaz       |
 | Parolamı unuttum     | Her zaman `202`; iş yanıttan sonra yapılır                     | Ne yanıt ne de süresi, bir e-postanın kayıtlı olup olmadığını belli eder                         |
+| Erişim token'ları    | `anc_` + 256 bit rastgele; yalnızca SHA-256 özeti; kapsamlı    | Sızan bir token yalnızca kapsamındaki veriye ulaşır, hesaba asla; iptal edilebilir               |
 
 ---
 
@@ -74,6 +76,23 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Tarayıcı (varsayılan) | `anchorly_refresh` cookie'si: `HttpOnly`, `Secure`, `SameSite=Strict`, yalnızca `AUTH_COOKIE_PATH` altında. Hiçbir yanıt gövdesinde görünmez           |
 | Mobil uygulama        | Girişte `X-Anchorly-Client: mobile` başlığı gönderilir. Token gövdede gelir; `/auth/refresh` ve `/auth/logout` isteklerinde de gövdede geri gönderilir |
+
+### Kişisel erişim token'ları
+
+Parola ya da refresh token tutmaması gereken betikler ve araçlar için (örneğin [Anchorly MCP sunucusu](https://github.com/berkaycinar-dev/anchorly-mcp)).
+
+1. Oturum açılmışken `POST /me/tokens`; ad, kapsamlar ve isteğe bağlı `expiresInDays` (7, 30, 90 ya da 365; `null` süresizdir) gönderilir. Yanıt token'ın tamamını bir kez içerir; sunucu yalnızca SHA-256 özetini ve gösterim için ilk karakterlerini (`prefix`) saklar.
+2. Erişim token'ı gibi gönderilir: `Authorization: Bearer anc_…`.
+3. `DELETE /me/tokens/{id}` token'ı hemen iptal eder. Bir kullanıcının en fazla 10 aktif token'ı olabilir.
+
+| Kapsam          | İzin verdiği                                |
+| --------------- | ------------------------------------------- |
+| `tasks:read`    | `GET /tasks`                                |
+| `tasks:write`   | Görev ekleme, değiştirme, sıralama ve silme |
+| `projects:read` | `GET /projects`                             |
+| `routines:read` | `GET /routines`, `GET /routines/checks`     |
+
+Kapsam dışındaki istek `403 INSUFFICIENT_SCOPE` alır. Hesap, parola, e-posta, oturumlar, ayarlar, dışa aktarma, içe aktarma, çıkış ve token yönetimi her zaman oturum ister (`403 SESSION_REQUIRED`); bu yüzden bir token başka token oluşturamaz. Başarısız token denemeleri adres başına sınırlıdır (15 dakikada 20), `last_used_at` en fazla 5 dakikada bir yazılır ve token hiçbir kayda düşmez. Kapsam listesi `src/constants/personalAccessTokens.js` içindedir; veritabanındaki `CHECK` ve istek şeması da buradan beslenir.
 
 E-postalar frontend'e bağlantı verir (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). Gönderim ayrıntıları [E-posta gönderimi](#e-posta-gönderimi) bölümündedir.
 
@@ -217,6 +236,8 @@ Bir değer eksik ya da geçersizse sunucu açılmaz ve hangisi olduğunu söyler
 | `GET`, `PATCH`, `DELETE /me`                                | Hesabı okur, görünen adı değiştirir, hesabı siler                        |
 | `POST /me/password`                                         | Parolayı değiştirir ve diğer cihazlardan çıkış yapar                     |
 | `POST /me/email`                                            | Yeni e-posta adresine onay bağlantısı gönderir                           |
+| `GET`, `POST /me/tokens`                                    | Kişisel erişim token'larını listeler ve oluşturur                        |
+| `DELETE /me/tokens/{id}`                                    | Kişisel erişim token'ını iptal eder                                      |
 | `POST /me/terms`                                            | Güncel kullanım koşullarını kabul eder                                   |
 | `POST /auth/confirm-email-change`                           | Bağlantıdaki token'la yeni e-posta adresine geçer                        |
 | `GET`, `DELETE /me/sessions`                                | Aktif oturumları listeler, diğer bütün cihazlardan çıkış yapar           |
@@ -303,6 +324,7 @@ test/             testler ve test yardımcıları
 - [x] Güvenlik sıkılaştırması: başlıklar, genel istek sınırı, kalıcı sayaçlar, sızmış parola kontrolü, e-posta değiştirme, günlük temizlik, bağımlılık taraması
 - [x] Kayıtta koşul onayının kaydı; koşullar değişince yeniden onay
 - [ ] Her adrese e-posta gönderimi (doğrulanmış alan adı gerekir)
+- [x] MCP sunucusu gibi araçlar için kapsamlı kişisel erişim token'ları
 
 ---
 

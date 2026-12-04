@@ -9,6 +9,10 @@ function byValidatedEmail(request) {
   return request.validated.body.email;
 }
 
+function authenticatedWithAccessToken(request) {
+  return Boolean(request.user?.accessTokenId);
+}
+
 function rejectWithError(request, response, next) {
   next(tooManyRequestsError());
 }
@@ -36,6 +40,10 @@ const LIMITER_OPTIONS = {
   passwordCheck: { keyGenerator: byUser, skipSuccessfulRequests: true },
   emailChange: { keyGenerator: byUser },
   confirmEmailChange: {},
+  accessTokenAuth: {
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: authenticatedWithAccessToken,
+  },
 };
 
 function passThrough() {

@@ -11,6 +11,7 @@ import {
   setRefreshCookie,
 } from "../lib/refreshCookie.js";
 import { describeUserAgent } from "../lib/userAgent.js";
+import { requireSession } from "../middleware/requireAccess.js";
 import { validate } from "../middleware/validate.js";
 import {
   confirmEmailChangeSchema,
@@ -182,6 +183,7 @@ export function createAuthRouter({
   router.post(
     "/resend-verification",
     requireAuth,
+    requireSession,
     limiters.resendVerification,
     async (request, response) => {
       const { user, language, token } = await prepareVerificationResend(db, {
@@ -236,15 +238,20 @@ export function createAuthRouter({
     },
   );
 
-  router.post("/logout", requireAuth, async (request, response) => {
-    await revokeSession(db, {
-      userId: request.user.id,
-      sessionId: request.user.sessionId,
-    });
+  router.post(
+    "/logout",
+    requireAuth,
+    requireSession,
+    async (request, response) => {
+      await revokeSession(db, {
+        userId: request.user.id,
+        sessionId: request.user.sessionId,
+      });
 
-    clearRefreshCookie(response, auth);
-    response.status(204).end();
-  });
+      clearRefreshCookie(response, auth);
+      response.status(204).end();
+    },
+  );
 
   return router;
 }
