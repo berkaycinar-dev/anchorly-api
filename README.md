@@ -187,20 +187,21 @@ The server refuses to start when a value is missing or invalid, and says which o
 
 ## Scripts
 
-| Command               | What it does                                                                    |
-| --------------------- | ------------------------------------------------------------------------------- |
-| `npm run dev`         | Start the server, restart it when a file changes and print readable logs        |
-| `npm start`           | Start the server                                                                |
-| `npm run db:generate` | Create a migration from changes in `src/db/schema`                              |
-| `npm run db:migrate`  | Apply pending migrations to the database in `.env`                              |
-| `npm run db:seed`     | Add the development user (`dev@anchorly.local` / `devpassword`, email verified) |
-| `npm run db:create`   | Create the database in `DATABASE_URL` (used by CI)                              |
-| `npm run db:cleanup`  | Remove old deleted rows and expired records now (the server also does it daily) |
-| `npm run lint`        | Run ESLint                                                                      |
-| `npm run format`      | Format the project with Prettier                                                |
-| `npm run smoke`       | Run an end-to-end check against a running server                                |
-| `npm test`            | Run all tests once                                                              |
-| `npm run test:watch`  | Run tests in watch mode                                                         |
+| Command                | What it does                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `npm run dev`          | Start the server, restart it when a file changes and print readable logs        |
+| `npm start`            | Start the server                                                                |
+| `npm run db:generate`  | Create a migration from changes in `src/db/schema`                              |
+| `npm run db:migrate`   | Apply pending migrations to the database in `.env`                              |
+| `npm run db:seed`      | Add the development user (`dev@anchorly.local` / `devpassword`, email verified) |
+| `npm run db:create`    | Create the database in `DATABASE_URL` (used by CI)                              |
+| `npm run db:cleanup`   | Remove old deleted rows and expired records now (the server also does it daily) |
+| `npm run lint`         | Run ESLint                                                                      |
+| `npm run format`       | Format the project with Prettier                                                |
+| `npm run format:check` | Check formatting without writing                                                |
+| `npm run smoke`        | Run an end-to-end check against a running server                                |
+| `npm test`             | Run all tests once                                                              |
+| `npm run test:watch`   | Run tests in watch mode                                                         |
 
 ---
 
