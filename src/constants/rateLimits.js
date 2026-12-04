@@ -14,4 +14,5 @@ export const RATE_LIMITS = Object.freeze({
   passwordCheck: { windowMs: 15 * MINUTE, limit: 10 },
   emailChange: { windowMs: HOUR, limit: 5 },
   confirmEmailChange: { windowMs: 15 * MINUTE, limit: 10 },
+  accessTokenAuth: { windowMs: 15 * MINUTE, limit: 20 },
 });

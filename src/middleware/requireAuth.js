@@ -2,6 +2,10 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { sessions } from "../db/schema/index.js";
 import { unauthorizedError } from "../lib/httpError.js";
 import { verifyAccessToken } from "../lib/tokens.js";
+import {
+  findUsableAccessToken,
+  isPersonalAccessToken,
+} from "../services/personalAccessTokensService.js";
 
 const BEARER_PATTERN = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/i;
 
@@ -11,14 +15,45 @@ function readBearerToken(request) {
   return match?.[1] ?? null;
 }
 
-export function createRequireAuth({ db, auth }) {
-  return async function requireAuth(request, response, next) {
-    const token = readBearerToken(request);
+function runMiddleware(middleware, request, response) {
+  return new Promise((resolve, reject) => {
+    middleware(request, response, (error) =>
+      error ? reject(error) : resolve(),
+    );
+  });
+}
 
-    if (!token) {
+function passThrough(request, response, next) {
+  next();
+}
+
+export function createRequireAuth({
+  db,
+  auth,
+  accessTokenLimiter = passThrough,
+}) {
+  async function authenticateWithAccessToken(request, response, token) {
+    // Counts failed attempts per IP; a request that authenticates is not
+    // counted (see the accessTokenAuth limiter).
+    await runMiddleware(accessTokenLimiter, request, response);
+
+    const accessToken = await findUsableAccessToken(db, token, {
+      now: new Date(),
+    });
+
+    if (!accessToken) {
       throw unauthorizedError();
     }
 
+    request.user = {
+      id: accessToken.userId,
+      sessionId: null,
+      accessTokenId: accessToken.id,
+      scopes: accessToken.scopes,
+    };
+  }
+
+  async function authenticateWithSession(request, token) {
     const claims = await verifyAccessToken(token, { secret: auth.jwtSecret });
 
     if (!claims) {
@@ -42,6 +77,21 @@ export function createRequireAuth({ db, auth }) {
     }
 
     request.user = { id: claims.userId, sessionId: claims.sessionId };
+  }
+
+  return async function requireAuth(request, response, next) {
+    const token = readBearerToken(request);
+
+    if (!token) {
+      throw unauthorizedError();
+    }
+
+    if (isPersonalAccessToken(token)) {
+      await authenticateWithAccessToken(request, response, token);
+    } else {
+      await authenticateWithSession(request, token);
+    }
+
     next();
   };
 }

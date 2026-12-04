@@ -1,3 +1,4 @@
+import { createAccessTokensRouter } from "./accessTokens.js";
 import { createAccountRouter } from "./account.js";
 import { createAuthRouter } from "./auth.js";
 import { createImportRouter } from "./import.js";
@@ -8,11 +9,14 @@ import { createTasksRouter } from "./tasks.js";
 
 export const PUBLIC_ROUTERS = [["/auth", createAuthRouter]];
 
+// [path, router factory, access]. access lists the personal access token
+// scope for reading and writing; null means only signed-in sessions.
 export const RESOURCE_ROUTERS = [
-  ["/me/settings", createSettingsRouter],
-  ["/import", createImportRouter],
-  ["/projects", createProjectsRouter],
-  ["/routines", createRoutinesRouter],
-  ["/tasks", createTasksRouter],
-  ["/me", createAccountRouter],
+  ["/me/settings", createSettingsRouter, null],
+  ["/me/tokens", createAccessTokensRouter, null],
+  ["/import", createImportRouter, null],
+  ["/projects", createProjectsRouter, { read: "projects:read" }],
+  ["/routines", createRoutinesRouter, { read: "routines:read" }],
+  ["/tasks", createTasksRouter, { read: "tasks:read", write: "tasks:write" }],
+  ["/me", createAccountRouter, null],
 ];

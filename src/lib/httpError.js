@@ -131,3 +131,37 @@ export function emailUnchangedError() {
     "The new email address is the same as the current one",
   );
 }
+
+export function sessionRequiredError() {
+  return new HttpError(
+    403,
+    "SESSION_REQUIRED",
+    "This endpoint needs a signed-in session and cannot be used with a personal access token",
+  );
+}
+
+export function insufficientScopeError(scope) {
+  const error = new HttpError(
+    403,
+    "INSUFFICIENT_SCOPE",
+    scope
+      ? `This personal access token does not have the ${scope} scope`
+      : "Personal access tokens cannot be used for this request",
+  );
+
+  if (scope) {
+    error.headers = {
+      "WWW-Authenticate": `Bearer realm="anchorly-api", error="insufficient_scope", scope="${scope}"`,
+    };
+  }
+
+  return error;
+}
+
+export function tokenLimitReachedError(limit) {
+  return new HttpError(
+    409,
+    "TOKEN_LIMIT_REACHED",
+    `A user can have at most ${limit} active access tokens; revoke one first`,
+  );
+}

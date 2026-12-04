@@ -12,6 +12,7 @@ import { readClientTime } from "./middleware/clientTime.js";
 import { createRateLimiters } from "./middleware/rateLimits.js";
 import { createBreachedPasswordGuard } from "./middleware/breachedPassword.js";
 import { createRequestLogger } from "./middleware/requestLogger.js";
+import { requireAccess } from "./middleware/requireAccess.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createSecurityHeaders } from "./middleware/securityHeaders.js";
 import { PUBLIC_ROUTERS, RESOURCE_ROUTERS } from "./routes/index.js";
@@ -41,10 +42,14 @@ export function createApp({
   }
 
   const app = express();
-  const requireAuth = createRequireAuth({ db: database.db, auth });
   const limiters = createRateLimiters(rateLimits, {
     createStore: (name) =>
       createPostgresRateLimitStore({ db: database.db, prefix: name }),
+  });
+  const requireAuth = createRequireAuth({
+    db: database.db,
+    auth,
+    accessTokenLimiter: limiters.accessTokenAuth,
   });
   const rejectBreachedPassword =
     createBreachedPasswordGuard(isPasswordBreached);
@@ -104,10 +109,11 @@ export function createApp({
     );
   }
 
-  for (const [path, createRouter] of RESOURCE_ROUTERS) {
+  for (const [path, createRouter, access] of RESOURCE_ROUTERS) {
     app.use(
       path,
       requireAuth,
+      requireAccess(access),
       limiters.api,
       readClientTime(),
       createRouter({
