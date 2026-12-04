@@ -20,7 +20,7 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 **Hesaplar**
 
 - **Kayıt ve giriş:** e-posta ve parolayla. Parolalar Argon2id ile özetlenir.
-- **Kısa ömürlü erişim token'ları** (JWT, 15 dakika) ve **yenilenen refresh token'lar** (30 gün, her kullanımda uzar). Eski bir refresh token tekrar kullanılırsa o cihazın oturumu kapanır.
+- **Kısa ömürlü erişim token'ları** (JWT, 15 dakika) ve **yenilenen refresh token'lar** (30 gün, her kullanımda uzar). Eski bir refresh token tekrar kullanılırsa o cihazın oturumu kapanır; ancak token yenilemeden sonraki 5 dakika içinde geri gelirse (örneğin yanıt kaybolduysa) bir kez daha kabul edilir.
 - **Web ve mobil:** tarayıcılar refresh token'ı `HttpOnly` bir cookie'de tutar; mobil uygulama gövdede alır (bkz. [Kimlik doğrulama](#kimlik-doğrulama)).
 - **E-posta doğrulama ve parola sıfırlama:** tek kullanımlık, süresi dolan bağlantılarla (24 saat ve 1 saat). Parola sıfırlanınca bütün cihazlardaki oturumlar kapanır.
 - **Hesap yönetimi:** görünen adı, parolayı ve e-posta adresini değiştirme (yeni adrese giden bağlantıyla onaylanır; eski adrese bilgi verilir), aktif oturumları listeleme ve tek bir oturumu ya da diğer bütün cihazları kapatma, bütün verileri JSON olarak indirme, hesabı silme.
@@ -67,15 +67,15 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 ## Kimlik doğrulama
 
 1. `POST /auth/register` ya da `POST /auth/login`; kullanıcıyı, bir **erişim token'ı** ve token'ın süresini döndürür.
-2. Erişim token'ını `/health` ve `/auth/*` dışındaki her uç noktaya `Authorization: Bearer <token>` başlığıyla gönder.
-3. Süresi dolunca (`401`) `POST /auth/refresh` ile yeni bir çift al. Eski refresh token artık çalışmaz.
+2. Erişim token'ını `/health` ve `/auth/*` dışındaki her uç noktaya `Authorization: Bearer <token>` başlığıyla gönderilir.
+3. Süresi dolunca (`401`) `POST /auth/refresh` ile yeni bir çift alınır. Eski refresh token artık çalışmaz.
 
-| İstemci               | Refresh token nasıl taşınır                                                                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tarayıcı (varsayılan) | `anchorly_refresh` cookie'si: `HttpOnly`, `Secure`, `SameSite=Strict`, yalnızca `AUTH_COOKIE_PATH` altında. Hiçbir yanıt gövdesinde görünmez         |
-| Mobil uygulama        | Girişte `X-Anchorly-Client: mobile` başlığını gönder. Token gövdede gelir; `/auth/refresh` ve `/auth/logout` isteklerinde de gövdede geri gönderilir |
+| İstemci               | Refresh token nasıl taşınır                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tarayıcı (varsayılan) | `anchorly_refresh` cookie'si: `HttpOnly`, `Secure`, `SameSite=Strict`, yalnızca `AUTH_COOKIE_PATH` altında. Hiçbir yanıt gövdesinde görünmez           |
+| Mobil uygulama        | Girişte `X-Anchorly-Client: mobile` başlığı gönderilir. Token gövdede gelir; `/auth/refresh` ve `/auth/logout` isteklerinde de gövdede geri gönderilir |
 
-E-postalar frontend'e bağlantı verir (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). Nasıl gönderildikleri için [E-posta gönderimi](#e-posta-gönderimi) bölümüne bak.
+E-postalar frontend'e bağlantı verir (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). Gönderim ayrıntıları [E-posta gönderimi](#e-posta-gönderimi) bölümündedir.
 
 ---
 
@@ -91,9 +91,9 @@ Doğrulama ve parola sıfırlama e-postaları [Resend](https://resend.com) ile H
 
 **Her kullanıcıya e-posta göndermek için:**
 
-1. Bir alan adın (domain) olsun.
-2. Resend'de alan adını ekle (bölge Ireland, Frankfurt'taki Render'a en yakını), SPF ve DKIM DNS kayıtlarını alan adı sağlayıcısında gir, ardından doğrula.
-3. `MAIL_FROM` değerini bu alan adındaki bir adres yap, örneğin `Anchorly <no-reply@senin-alan-adin>`. Kodda değişiklik gerekmez.
+1. Bir alan adı (domain) gerekir.
+2. Alan adı Resend'e eklenir (bölge Ireland, Frankfurt'taki Render'a en yakını), SPF ve DKIM DNS kayıtları alan adı sağlayıcısında girilir, ardından doğrulanır.
+3. `MAIL_FROM` bu alan adındaki bir adres olur, örneğin `Anchorly <no-reply@alan-adi.example>`. Kodda değişiklik gerekmez.
 
 **Neden Gmail ya da düz SMTP değil:**
 
@@ -121,11 +121,11 @@ Doğrulama ve parola sıfırlama e-postaları [Resend](https://resend.com) ile H
 - Node.js 22
 - PostgreSQL 17
 
-Sistem dili Türkçe olan Windows'ta PostgreSQL yükleyicisi `locale name "Turkish_Türkiye.1254" contains non-ASCII characters` hatasıyla yarım kalabilir. Bu durumda veritabanı kümesini `initdb --locale=C` ile kendin oluştur, sonra `pg_ctl register` ile hizmet olarak kaydet.
+Sistem dili Türkçe olan Windows'ta PostgreSQL yükleyicisi `locale name "Turkish_Türkiye.1254" contains non-ASCII characters` hatasıyla yarım kalabilir. Bu durumda veritabanı kümesi `initdb --locale=C` ile elle oluşturulur, sonra `pg_ctl register` ile hizmet olarak kaydedilir.
 
-### 2. Rolü ve veritabanlarını oluştur
+### 2. Rol ve veritabanları
 
-`postgres` süper kullanıcısıyla bağlan (örneğin `psql -U postgres`) ve şunları çalıştır:
+`postgres` süper kullanıcısıyla bağlanıp (örneğin `psql -U postgres`) şu komutlar çalıştırılır:
 
 ```sql
 CREATE ROLE anchorly WITH LOGIN PASSWORD 'bir_parola_sec';
@@ -135,7 +135,7 @@ CREATE DATABASE anchorly_test OWNER anchorly TEMPLATE template0 ENCODING 'UTF8' 
 
 Testler, adı `_test` ile bitmeyen hiçbir veritabanına dokunmaz.
 
-### 3. Ayarla ve çalıştır
+### 3. Ayarlar ve çalıştırma
 
 ```bash
 git clone https://github.com/berkaycinar-dev/anchorly-api.git
@@ -145,7 +145,7 @@ cp .env.example .env
 cp .env.test.example .env.test
 ```
 
-`.env` ve `.env.test` dosyalarında `change_me` yerine veritabanı parolanı yaz. `.env` dosyasında `JWT_SECRET` değerini de en az 32 karakterlik rastgele bir metinle değiştir; örneğin şu komutun çıktısıyla:
+`.env` ve `.env.test` dosyalarında `change_me` yerine veritabanı parolası yazılır. `.env` dosyasındaki `JWT_SECRET` de en az 32 karakterlik rastgele bir metinle değiştirilir; örneğin şu komutun çıktısıyla:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
@@ -159,9 +159,9 @@ npm run db:seed
 npm run dev
 ```
 
-http://localhost:3000/docs adresini aç, `POST /auth/login` ile `dev@anchorly.local` / `devpassword` olarak giriş yap, dönen `accessToken` değerini **Authorize** düğmesine yapıştır ve diğer uç noktaları dene.
+http://localhost:3000/docs adresinde `POST /auth/login` ile `dev@anchorly.local` / `devpassword` olarak giriş yapılır, dönen `accessToken` değeri **Authorize** düğmesine yapıştırılır ve diğer uç noktalar denenebilir.
 
-Çalışan bir sunucuyu baştan sona kontrol etmek için ikinci bir terminalde `npm run smoke` çalıştır (ya da `npm run smoke -- https://api-adresin.example.com`). API'nin kendi adresini ver (örneğin Render adresi), frontend'deki `/api` vekilini değil. Betik geçici bir hesap açar; giriş, veriler, oturumlar ve çıkış adımlarından geçer ve hesabı yeniden siler.
+Çalışan bir sunucuyu baştan sona kontrol etmek için ikinci bir terminalde `npm run smoke` çalıştırılır (ya da `npm run smoke -- https://api.example.com`). Verilen adres API'nin kendi adresidir (örneğin Render adresi), frontend'deki `/api` vekili değil. Betik geçici bir hesap açar; giriş, veriler, oturumlar ve çıkış adımlarından geçer ve hesabı yeniden siler.
 
 ### Ortam değişkenleri
 
@@ -187,20 +187,21 @@ Bir değer eksik ya da geçersizse sunucu açılmaz ve hangisi olduğunu söyler
 
 ## Komutlar
 
-| Komut                 | Ne yapar                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `npm run dev`         | Sunucuyu başlatır, dosya değişince yeniden başlatır, logları okunur gösterir                  |
-| `npm start`           | Sunucuyu başlatır                                                                             |
-| `npm run db:generate` | `src/db/schema` içindeki değişikliklerden migration üretir                                    |
-| `npm run db:migrate`  | Bekleyen migration'ları `.env`'deki veritabanına uygular                                      |
-| `npm run db:seed`     | Geliştirme kullanıcısını ekler (`dev@anchorly.local` / `devpassword`, e-postası doğrulanmış)  |
-| `npm run db:create`   | `DATABASE_URL`'deki veritabanını oluşturur (CI kullanır)                                      |
-| `npm run db:cleanup`  | Eski silinmiş satırları ve süresi dolmuş kayıtları hemen temizler (sunucu bunu her gün yapar) |
-| `npm run lint`        | ESLint'i çalıştırır                                                                           |
-| `npm run format`      | Projeyi Prettier ile biçimlendirir                                                            |
-| `npm run smoke`       | Çalışan bir sunucuya karşı uçtan uca kontrol yapar                                            |
-| `npm test`            | Bütün testleri bir kez çalıştırır                                                             |
-| `npm run test:watch`  | Testleri izleme modunda çalıştırır                                                            |
+| Komut                  | Ne yapar                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `npm run dev`          | Sunucuyu başlatır, dosya değişince yeniden başlatır, logları okunur gösterir                  |
+| `npm start`            | Sunucuyu başlatır                                                                             |
+| `npm run db:generate`  | `src/db/schema` içindeki değişikliklerden migration üretir                                    |
+| `npm run db:migrate`   | Bekleyen migration'ları `.env`'deki veritabanına uygular                                      |
+| `npm run db:seed`      | Geliştirme kullanıcısını ekler (`dev@anchorly.local` / `devpassword`, e-postası doğrulanmış)  |
+| `npm run db:create`    | `DATABASE_URL`'deki veritabanını oluşturur (CI kullanır)                                      |
+| `npm run db:cleanup`   | Eski silinmiş satırları ve süresi dolmuş kayıtları hemen temizler (sunucu bunu her gün yapar) |
+| `npm run lint`         | ESLint'i çalıştırır                                                                           |
+| `npm run format`       | Projeyi Prettier ile biçimlendirir                                                            |
+| `npm run format:check` | Biçimi değiştirmeden denetler                                                                 |
+| `npm run smoke`        | Çalışan bir sunucuya karşı uçtan uca kontrol yapar                                            |
+| `npm test`             | Bütün testleri bir kez çalıştırır                                                             |
+| `npm run test:watch`   | Testleri izleme modunda çalıştırır                                                            |
 
 ---
 
