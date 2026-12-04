@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   emailTokens,
+  personalAccessTokens,
   projects,
   routineChecks,
   routines,
@@ -47,6 +48,7 @@ describe("database schema", () => {
 
     expect(result.rows.map((row) => row.table_name)).toEqual([
       "email_tokens",
+      "personal_access_tokens",
       "projects",
       "rate_limits",
       "routine_checks",
@@ -56,6 +58,25 @@ describe("database schema", () => {
       "user_settings",
       "users",
     ]);
+  });
+
+  it("accepts only known, non-empty scope lists on access tokens", async () => {
+    const token = (tokenHash, scopes) =>
+      db.insert(personalAccessTokens).values({
+        userId: alice.id,
+        name: "Script",
+        tokenHash,
+        prefix: "anc_abcdef",
+        scopes,
+      });
+
+    await token("ok", ["tasks:read", "routines:read"]);
+    await expectDatabaseError(
+      token("unknown", ["account:write"]),
+      CHECK_VIOLATION,
+    );
+    await expectDatabaseError(token("empty", []), CHECK_VIOLATION);
+    await expectDatabaseError(token("ok", ["tasks:read"]), UNIQUE_VIOLATION);
   });
 
   it("rejects a second user with the same email", async () => {

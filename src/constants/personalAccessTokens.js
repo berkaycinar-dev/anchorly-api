@@ -1,0 +1,24 @@
+import { MINUTE_IN_MS } from "./time.js";
+
+// What a personal access token may do. Reading and writing user data are
+// separate scopes; account, settings, sessions, export, import and token
+// management are never reachable with a personal access token.
+export const ACCESS_TOKEN_SCOPES = [
+  "tasks:read",
+  "tasks:write",
+  "projects:read",
+  "routines:read",
+];
+
+export const ACCESS_TOKEN_PREFIX = "anc_";
+
+// Characters after the prefix that are stored in plain text so the user can
+// tell tokens apart.
+export const ACCESS_TOKEN_VISIBLE_CHARACTERS = 6;
+
+export const ACCESS_TOKEN_EXPIRY_DAYS = [7, 30, 90, 365];
+
+export const MAX_ACTIVE_ACCESS_TOKENS = 10;
+
+// last_used_at is written at most this often per token.
+export const ACCESS_TOKEN_LAST_USED_INTERVAL_MS = 5 * MINUTE_IN_MS;
