@@ -6,6 +6,8 @@ import {
 import { DAY_IN_MS } from "../constants/time.js";
 import {
   emailTokens,
+  oauthAuthorizationCodes,
+  oauthGrants,
   personalAccessTokens,
   projects,
   rateLimits,
@@ -80,6 +82,23 @@ export async function runCleanup(db, { now = new Date() } = {}) {
         ),
     );
 
+    const removedOAuthCodes = await countDeleted(
+      tx
+        .delete(oauthAuthorizationCodes)
+        .where(lt(oauthAuthorizationCodes.expiresAt, now)),
+    );
+
+    const removedOAuthGrants = await countDeleted(
+      tx
+        .delete(oauthGrants)
+        .where(
+          or(
+            lt(oauthGrants.refreshTokenExpiresAt, closedBefore),
+            lt(oauthGrants.revokedAt, closedBefore),
+          ),
+        ),
+    );
+
     const removedRateLimits = await countDeleted(
       tx.delete(rateLimits).where(lt(rateLimits.resetAt, now)),
     );
@@ -91,6 +110,8 @@ export async function runCleanup(db, { now = new Date() } = {}) {
       sessions: removedSessions,
       emailTokens: removedEmailTokens,
       accessTokens: removedAccessTokens,
+      oauthCodes: removedOAuthCodes,
+      oauthGrants: removedOAuthGrants,
       rateLimits: removedRateLimits,
     };
   });

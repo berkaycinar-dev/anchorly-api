@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   emailTokens,
+  oauthAuthorizationCodes,
+  oauthGrants,
   personalAccessTokens,
   projects,
   routineChecks,
@@ -27,11 +29,14 @@ const ownTaskId = "0ddd41bd-4d45-4fa4-8c46-5cf610c1f634";
 const checkDate = "2026-10-28";
 const victimSessionId = "5f1c4d7a-6b8e-4c9f-8a01-b3c4d5e6f708";
 const victimAccessTokenId = "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
+const victimGrantId = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 
 const USER_DATA_TABLES = {
   users,
   email_tokens: emailTokens,
   personal_access_tokens: personalAccessTokens,
+  oauth_grants: oauthGrants,
+  oauth_authorization_codes: oauthAuthorizationCodes,
   user_settings: userSettings,
   projects,
   routines,
@@ -40,7 +45,7 @@ const USER_DATA_TABLES = {
   tasks,
 };
 
-const SYSTEM_TABLES = ["rate_limits"];
+const SYSTEM_TABLES = ["oauth_clients", "rate_limits"];
 
 async function seedVictim(db) {
   await db.insert(users).values(victim);
@@ -81,6 +86,30 @@ async function seedVictim(db) {
     tokenHash: "victim-access-token-hash",
     prefix: "anc_victim",
     scopes: ["tasks:read", "tasks:write"],
+  });
+  await db.insert(oauthGrants).values({
+    id: victimGrantId,
+    userId: victim.id,
+    clientId: "https://claude.ai/oauth/metadata",
+    clientName: "claude.ai",
+    redirectHost: "claude.ai",
+    resource: "https://mcp.example.com/mcp",
+    scopes: ["tasks:read"],
+    accessTokenHash: "victim-oauth-access-hash",
+    accessTokenExpiresAt: new Date("2026-11-30T00:00:00Z"),
+    refreshTokenHash: "victim-oauth-refresh-hash",
+    refreshTokenExpiresAt: new Date("2099-11-30T00:00:00Z"),
+  });
+  await db.insert(oauthAuthorizationCodes).values({
+    codeHash: "victim-oauth-code-hash",
+    userId: victim.id,
+    clientId: "https://claude.ai/oauth/metadata",
+    clientName: "claude.ai",
+    redirectUri: "https://claude.ai/api/mcp/auth_callback",
+    codeChallenge: "c".repeat(43),
+    resource: "https://mcp.example.com/mcp",
+    scopes: ["tasks:read"],
+    expiresAt: new Date("2026-11-30T00:00:00Z"),
   });
   await db.insert(sessions).values({
     id: victimSessionId,
@@ -216,6 +245,11 @@ const ATTEMPTS = [
     status: 404,
   },
   {
+    name: "disconnect the victim's OAuth app",
+    send: (api) => api.delete(`/me/connections/${victimGrantId}`),
+    status: 404,
+  },
+  {
     name: "sign out every other session",
     send: (api) => api.delete("/me/sessions"),
     status: 204,
@@ -271,6 +305,12 @@ describe("user isolation", () => {
 
     it("lists only the current user's personal access tokens", async () => {
       const response = await api.get("/me/tokens");
+
+      expect(response.body).toEqual([]);
+    });
+
+    it("lists only the current user's connected apps", async () => {
+      const response = await api.get("/me/connections");
 
       expect(response.body).toEqual([]);
     });

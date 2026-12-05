@@ -16,6 +16,8 @@ import { requireAccess } from "./middleware/requireAccess.js";
 import { createRequireAuth } from "./middleware/requireAuth.js";
 import { createSecurityHeaders } from "./middleware/securityHeaders.js";
 import { PUBLIC_ROUTERS, RESOURCE_ROUTERS } from "./routes/index.js";
+import { createMcpRouter } from "./routes/mcp.js";
+import { createOAuthRouter } from "./routes/oauth.js";
 
 export function createApp({
   database,
@@ -24,6 +26,9 @@ export function createApp({
   auth,
   mailer,
   appUrl,
+  oauth = null,
+  internalApiUrl = null,
+  fetch: fetchImpl = globalThis.fetch,
   rateLimits = RATE_LIMITS,
   trustProxy = 0,
   isPasswordBreached = createPwnedPasswordChecker({ logger }),
@@ -91,6 +96,30 @@ export function createApp({
     response.json(openApiDocument);
   });
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
+
+  // OAuth 2.1 authorization server and the remote MCP endpoint (/mcp) it
+  // protects; off unless configured (see loadOAuthConfig).
+  if (oauth) {
+    app.use(
+      createOAuthRouter({
+        db: database.db,
+        auth,
+        oauth,
+        appUrl,
+        requireAuth,
+        limiters,
+        fetch: fetchImpl,
+      }),
+    );
+    app.use(
+      createMcpRouter({
+        db: database.db,
+        oauth,
+        internalApiUrl,
+        logger,
+      }),
+    );
+  }
 
   for (const [path, createRouter] of PUBLIC_ROUTERS) {
     app.use(

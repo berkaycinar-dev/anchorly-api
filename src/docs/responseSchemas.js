@@ -172,6 +172,19 @@ export const createdAccessTokenResponse = accessTokenResponse.extend({
     ),
 });
 
+export const connectionResponse = z.strictObject({
+  id: z.uuid(),
+  clientName: z
+    .string()
+    .describe("The app's name, or the host it signed in from"),
+  redirectHost: z
+    .string()
+    .describe("Host the sign-in returned to, such as claude.ai"),
+  scopes: z.array(z.enum(ACCESS_TOKEN_SCOPES)),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+
 export const authSessionResponse = z.strictObject({
   user: userResponse,
   accessToken: z.string().describe("JWT for the Authorization header"),
@@ -219,5 +232,6 @@ export const RESPONSE_SCHEMAS = {
   Session: sessionResponse,
   AccessToken: accessTokenResponse,
   CreatedAccessToken: createdAccessTokenResponse,
+  Connection: connectionResponse,
   Export: exportResponse,
 };

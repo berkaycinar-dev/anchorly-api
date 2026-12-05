@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { z } from "zod";
+import { DEFAULT_OAUTH_CIMD_HOSTS } from "./constants/oauth.js";
 import { LOG_LEVELS } from "./lib/logger.js";
 
 const environmentSchema = z.object({
@@ -106,6 +107,61 @@ export function loadMailConfig(environment = process.env) {
     from: result.data.MAIL_FROM,
     resendApiKey: result.data.RESEND_API_KEY ?? null,
     appUrl: result.data.APP_URL.replace(/\/+$/, ""),
+  };
+}
+
+const optionalPublicUrl = (name) =>
+  z.preprocess(
+    (value) => value || undefined,
+    z
+      .url({
+        protocol: /^https?$/,
+        error: `${name} must be an http(s) address`,
+      })
+      .refine((value) => !value.includes("#"), {
+        message: `${name} must not contain a fragment`,
+      })
+      .transform((value) => value.replace(/\/+$/, ""))
+      .optional(),
+  );
+
+const oauthEnvironmentSchema = z.object({
+  OAUTH_ISSUER: optionalPublicUrl("OAUTH_ISSUER"),
+  OAUTH_CIMD_HOSTS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? DEFAULT_OAUTH_CIMD_HOSTS
+        : value
+            .split(",")
+            .map((host) => host.trim().toLowerCase())
+            .filter(Boolean),
+    ),
+});
+
+// OAuth and the remote MCP endpoint (Claude custom connectors) are on only
+// when this API's public address is set. It is the OAuth issuer, and
+// <address>/mcp is the protected resource.
+export function loadOAuthConfig(environment = process.env) {
+  const result = oauthEnvironmentSchema.safeParse(environment);
+
+  if (!result.success) {
+    throw new Error(
+      `Invalid environment variables:\n${z.prettifyError(result.error)}`,
+    );
+  }
+
+  const { OAUTH_ISSUER, OAUTH_CIMD_HOSTS } = result.data;
+
+  if (!OAUTH_ISSUER) {
+    return null;
+  }
+
+  return {
+    issuer: OAUTH_ISSUER,
+    resource: `${OAUTH_ISSUER}/mcp`,
+    cimdHosts: OAUTH_CIMD_HOSTS,
   };
 }
 

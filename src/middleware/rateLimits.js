@@ -44,6 +44,8 @@ const LIMITER_OPTIONS = {
     skipSuccessfulRequests: true,
     requestWasSuccessful: authenticatedWithAccessToken,
   },
+  oauthRegister: {},
+  oauthToken: {},
 };
 
 function passThrough() {

@@ -1,6 +1,7 @@
 import { createAccessTokensRouter } from "./accessTokens.js";
 import { createAccountRouter } from "./account.js";
 import { createAuthRouter } from "./auth.js";
+import { createConnectionsRouter } from "./connections.js";
 import { createImportRouter } from "./import.js";
 import { createProjectsRouter } from "./projects.js";
 import { createRoutinesRouter } from "./routines.js";
@@ -14,6 +15,7 @@ export const PUBLIC_ROUTERS = [["/auth", createAuthRouter]];
 export const RESOURCE_ROUTERS = [
   ["/me/settings", createSettingsRouter, null],
   ["/me/tokens", createAccessTokensRouter, null],
+  ["/me/connections", createConnectionsRouter, null],
   ["/import", createImportRouter, null],
   [
     "/projects",

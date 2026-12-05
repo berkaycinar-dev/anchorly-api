@@ -15,4 +15,8 @@ export const RATE_LIMITS = Object.freeze({
   emailChange: { windowMs: HOUR, limit: 5 },
   confirmEmailChange: { windowMs: 15 * MINUTE, limit: 10 },
   accessTokenAuth: { windowMs: 15 * MINUTE, limit: 20 },
+  // Claude's servers sign every user in from the same addresses, so these
+  // per-IP limits are generous.
+  oauthRegister: { windowMs: HOUR, limit: 30 },
+  oauthToken: { windowMs: 15 * MINUTE, limit: 300 },
 });

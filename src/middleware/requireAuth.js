@@ -3,6 +3,10 @@ import { sessions } from "../db/schema/index.js";
 import { unauthorizedError } from "../lib/httpError.js";
 import { verifyAccessToken } from "../lib/tokens.js";
 import {
+  findUsableOAuthToken,
+  isOAuthAccessToken,
+} from "../services/oauthService.js";
+import {
   findUsableAccessToken,
   isPersonalAccessToken,
 } from "../services/personalAccessTokensService.js";
@@ -53,6 +57,25 @@ export function createRequireAuth({
     };
   }
 
+  // OAuth access tokens (remote MCP clients) carry the same scopes as
+  // personal access tokens, so requireAccess treats them the same way.
+  async function authenticateWithOAuthToken(request, response, token) {
+    await runMiddleware(accessTokenLimiter, request, response);
+
+    const grant = await findUsableOAuthToken(db, token, { now: new Date() });
+
+    if (!grant) {
+      throw unauthorizedError();
+    }
+
+    request.user = {
+      id: grant.userId,
+      sessionId: null,
+      accessTokenId: grant.id,
+      scopes: grant.scopes,
+    };
+  }
+
   async function authenticateWithSession(request, token) {
     const claims = await verifyAccessToken(token, { secret: auth.jwtSecret });
 
@@ -88,6 +111,8 @@ export function createRequireAuth({
 
     if (isPersonalAccessToken(token)) {
       await authenticateWithAccessToken(request, response, token);
+    } else if (isOAuthAccessToken(token)) {
+      await authenticateWithOAuthToken(request, response, token);
     } else {
       await authenticateWithSession(request, token);
     }
