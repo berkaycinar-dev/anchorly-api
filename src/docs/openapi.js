@@ -653,6 +653,33 @@ export function buildOpenApiDocument() {
                 },
               }),
             },
+            "/me/connections": {
+              get: operation("Account", "List the apps connected with OAuth", {
+                description:
+                  "Apps such as Claude custom connectors that the user approved on the consent page and that can still refresh their access, newest first.",
+                responses: {
+                  200: json("Connected apps", {
+                    type: "array",
+                    items: ref("Connection"),
+                  }),
+                },
+              }),
+            },
+            "/me/connections/{id}": {
+              parameters: [idParameter],
+              delete: operation("Account", "Disconnect an app", {
+                description:
+                  "Its access and refresh tokens stop working immediately.",
+                responses: {
+                  204: noContent,
+                  400: errors[400],
+                  404: json(
+                    "No active connection with this id for the current user",
+                    ref("Error"),
+                  ),
+                },
+              }),
+            },
             "/me/settings": {
               get: operation("Settings", "Read the current user's settings", {
                 responses: { 200: json("Settings", ref("Settings")) },

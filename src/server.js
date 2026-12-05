@@ -4,6 +4,7 @@ import {
   loadConfig,
   loadEnvFile,
   loadMailConfig,
+  loadOAuthConfig,
 } from "./config.js";
 import { createDatabase } from "./db/client.js";
 import { startCleanupSchedule } from "./jobs/cleanupSchedule.js";
@@ -27,6 +28,7 @@ process.on("uncaughtException", (error) => {
 
 const auth = loadAuthConfig();
 const mail = loadMailConfig();
+const oauth = loadOAuthConfig();
 const database = createDatabase(config.databaseUrl);
 const mailer = createMailer(mail, { logger });
 
@@ -37,6 +39,9 @@ const server = createApp({
   auth,
   mailer,
   appUrl: mail.appUrl,
+  oauth,
+  // /mcp runs the tools against this same API over loopback.
+  internalApiUrl: `http://127.0.0.1:${config.port}`,
   trustProxy: config.trustProxy,
 }).listen(config.port, () => {
   logger.info(
@@ -45,6 +50,7 @@ const server = createApp({
       mailProvider: mail.provider,
       appUrl: mail.appUrl,
       trustProxy: config.trustProxy,
+      oauth: oauth ? { issuer: oauth.issuer, resource: oauth.resource } : null,
     },
     "anchorly-api is listening",
   );

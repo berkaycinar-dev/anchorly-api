@@ -48,6 +48,9 @@ describe("database schema", () => {
 
     expect(result.rows.map((row) => row.table_name)).toEqual([
       "email_tokens",
+      "oauth_authorization_codes",
+      "oauth_clients",
+      "oauth_grants",
       "personal_access_tokens",
       "projects",
       "rate_limits",

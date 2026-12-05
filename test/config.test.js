@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { loadAuthConfig, loadConfig, loadMailConfig } from "../src/config.js";
+import {
+  loadAuthConfig,
+  loadConfig,
+  loadMailConfig,
+  loadOAuthConfig,
+} from "../src/config.js";
 
 const validEnvironment = {
   DATABASE_URL: "postgres://anchorly:secret@localhost:5432/anchorly_dev",
@@ -215,5 +220,45 @@ describe("loadMailConfig", () => {
     expect(() => loadMailConfig({ APP_URL: "javascript:alert(1)" })).toThrow(
       /APP_URL/,
     );
+  });
+});
+
+describe("loadOAuthConfig", () => {
+  it("is off until the issuer is set", () => {
+    expect(loadOAuthConfig({})).toBeNull();
+    expect(loadOAuthConfig({ OAUTH_ISSUER: "" })).toBeNull();
+  });
+
+  it("serves the MCP resource under the issuer", () => {
+    expect(
+      loadOAuthConfig({ OAUTH_ISSUER: "https://api.example.com/" }),
+    ).toEqual({
+      issuer: "https://api.example.com",
+      resource: "https://api.example.com/mcp",
+      cimdHosts: ["claude.ai"],
+    });
+  });
+
+  it("reads the metadata document hosts", () => {
+    const issuer = { OAUTH_ISSUER: "https://api.example.com" };
+
+    expect(
+      loadOAuthConfig({
+        ...issuer,
+        OAUTH_CIMD_HOSTS: " Claude.ai, example.org ,",
+      }).cimdHosts,
+    ).toEqual(["claude.ai", "example.org"]);
+    expect(
+      loadOAuthConfig({ ...issuer, OAUTH_CIMD_HOSTS: "" }).cimdHosts,
+    ).toEqual([]);
+  });
+
+  it("rejects an issuer that is not http(s) or carries a fragment", () => {
+    expect(() =>
+      loadOAuthConfig({ OAUTH_ISSUER: "ftp://api.example.com" }),
+    ).toThrow(/OAUTH_ISSUER/);
+    expect(() =>
+      loadOAuthConfig({ OAUTH_ISSUER: "https://api.example.com#x" }),
+    ).toThrow(/OAUTH_ISSUER/);
   });
 });

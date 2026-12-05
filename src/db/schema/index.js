@@ -1,4 +1,5 @@
 export { emailTokens } from "./emailTokens.js";
+export { oauthAuthorizationCodes, oauthClients, oauthGrants } from "./oauth.js";
 export { personalAccessTokens } from "./personalAccessTokens.js";
 export { projects } from "./projects.js";
 export { rateLimits } from "./rateLimits.js";

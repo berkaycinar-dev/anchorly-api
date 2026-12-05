@@ -220,6 +220,8 @@ describe("cleanup", () => {
       sessions: 0,
       emailTokens: 0,
       accessTokens: 0,
+      oauthCodes: 0,
+      oauthGrants: 0,
       rateLimits: 0,
     });
   });

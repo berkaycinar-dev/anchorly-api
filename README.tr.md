@@ -96,6 +96,29 @@ Parola ya da refresh token tutmaması gereken betikler ve araçlar için (örne�
 
 Kapsam dışındaki istek `403 INSUFFICIENT_SCOPE` alır. Hesap, parola, e-posta, oturumlar, ayarlar, dışa aktarma, içe aktarma, çıkış ve token yönetimi her zaman oturum ister (`403 SESSION_REQUIRED`); bu yüzden bir token başka token oluşturamaz. Başarısız token denemeleri adres başına sınırlıdır (15 dakikada 20), `last_used_at` en fazla 5 dakikada bir yazılır ve token hiçbir kayda düşmez. Kapsam listesi `src/constants/personalAccessTokens.js` içindedir; veritabanındaki `CHECK` ve istek şeması da buradan beslenir.
 
+### Uzak MCP istemcileri için OAuth
+
+Claude'un web, masaüstü ve mobil uygulamaları Anchorly'yi `<OAUTH_ISSUER>/mcp` adresiyle özel bağlayıcı olarak ekler ve yapıştırılan token yerine OAuth 2.1 ile giriş yapar. Bu API hem yetkilendirme sunucusu hem korunan kaynaktır: [anchorly-mcp](https://github.com/berkaycinar-dev/anchorly-mcp) paketinin araçlarını (git bağımlılığı, stdio sunucusuyla aynı araçlar) Streamable HTTP üzerinden sunar. `OAUTH_ISSUER` verilmedikçe kapalıdır.
+
+- `POST /mcp` yalnızca `<OAUTH_ISSUER>/mcp` için verilmiş OAuth erişim token'ını kabul eder; diğerleri `401` ve `WWW-Authenticate: Bearer resource_metadata="<OAUTH_ISSUER>/.well-known/oauth-protected-resource/mcp"` alır, bu da Claude'un girişini başlatır. Token süreç içinde veritabanından denetlenir.
+- Durumsuz: her istek çağırana bağlı yeni bir MCP sunucusu alır. Araçlar aynı token'la bu API'nin kendi REST uç noktalarını loopback üzerinden (`http://127.0.0.1:PORT`) çağırır; doğrulama, kapsamlar, hız sınırları ve last-write-wins diğer istemcilerdeki gibi çalışır. `GET`/`DELETE /mcp` `405` döner.
+
+| Uç nokta                                        | Görevi                                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /.well-known/oauth-authorization-server`   | RFC 8414 meta verisi                                                                                                                                   |
+| `GET /.well-known/oauth-protected-resource/mcp` | `/mcp` kaynağının RFC 9728 meta verisi                                                                                                                 |
+| `POST /mcp`                                     | Uzak MCP (Streamable HTTP, durumsuz)                                                                                                                   |
+| `POST /oauth/register`                          | RFC 7591 dinamik istemci kaydı (yalnızca public istemciler)                                                                                            |
+| `GET /oauth/authorize`                          | İstemciyi, yönlendirme adresini, PKCE'yi (S256), kapsamı ve kaynağı denetler, tarayıcıyı uygulamanın onay sayfasına (`APP_URL/oauth/consent`) gönderir |
+| `GET`/`POST /oauth/consent`                     | İmzalı isteğin ayrıntıları; giriş yapmış kullanıcının kararı (yalnızca oturum)                                                                         |
+| `POST /oauth/token`                             | `authorization_code` ve `refresh_token` (form kodlu)                                                                                                   |
+| `POST /oauth/revoke`                            | RFC 7009 iptal                                                                                                                                         |
+| `GET`/`DELETE /me/connections`                  | Ayarlar'daki bağlı uygulamalar; bağlantıyı kesmek izni hemen bitirir                                                                                   |
+
+- İstemciler izinli bir sunucudaki (`OAUTH_CIMD_HOSTS`, varsayılan `claude.ai`) Client ID Metadata Document ile ya da kayıt olarak tanıtılır. Yönlendirme adresleri https ya da loopback olmalı; loopback adresleri her portla eşleşir (Claude Code).
+- İzin kişisel erişim token'larının kapsamlarını kullanır; aynı kapsam denetimi geçerlidir ve hesap uç noktaları kapalı kalır (`SESSION_REQUIRED`). Erişim token'ı (`anco_…`) 1 saat, yenileme token'ı (`ancr_…`) 30 gün geçerlidir ve her kullanımda yenilenir; değiştirilen yenileme token'ı 2 dakika daha çalışır, sonra yeniden kullanılması izni bitirir. İki kez kullanılan yetki kodu oluşturduğu izni bitirir. Yalnızca SHA-256 özetleri saklanır.
+- Yetkilendirme isteği onay sayfasına `JWT_SECRET` ile imzalı bir JWT olarak gider (10 dakika); kullanıcı onaylayana kadar hiçbir şey saklanmaz. Yanıtlarda `iss` vardır (RFC 9207).
+
 E-postalar frontend'e bağlantı verir (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). Gönderim ayrıntıları [E-posta gönderimi](#e-posta-gönderimi) bölümündedir.
 
 ---
@@ -201,6 +224,8 @@ http://localhost:3000/docs adresinde `POST /auth/login` ile `dev@anchorly.local`
 | `MAIL_FROM`                | `Anchorly <no-reply@anchorly.local>` | Gönderen adresi                                                                                                                                                      |
 | `RESEND_API_KEY`           | boş                                  | `MAIL_PROVIDER=resend` iken zorunlu                                                                                                                                  |
 | `APP_URL`                  | `http://localhost:5173`              | E-posta bağlantılarında kullanılan frontend adresi                                                                                                                   |
+| `OAUTH_ISSUER`             | boş (OAuth kapalı)                   | Bu API'nin herkese açık adresi, OAuth issuer                                                                                                                         |
+| `OAUTH_CIMD_HOSTS`         | `claude.ai`                          | Client ID Metadata Document'ları alınan sunucular (virgülle); boş bırakılırsa bu yöntem kapanır                                                                      |
 
 Bir değer eksik ya da geçersizse sunucu açılmaz ve hangisi olduğunu söyler.
 
