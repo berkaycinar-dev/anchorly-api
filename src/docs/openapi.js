@@ -14,6 +14,7 @@ import {
 } from "../schemas/projects.js";
 import {
   createRoutineSchema,
+  reorderRoutinesSchema,
   setRoutineCheckSchema,
   updateRoutineSchema,
 } from "../schemas/routines.js";
@@ -30,6 +31,7 @@ import {
   bulkTasksSchema,
   createTaskSchema,
   reorderTasksSchema,
+  stopSeriesSchema,
   updateTaskSchema,
 } from "../schemas/tasks.js";
 import { createAccessTokenSchema } from "../schemas/accessTokens.js";
@@ -769,6 +771,20 @@ export function buildOpenApiDocument() {
                 },
               }),
             },
+            "/routines/reorder": {
+              post: operation(
+                "Routines",
+                "Set the display order of the routines. Routines left out of the list follow the listed ones in their old order",
+                {
+                  requestBody: body(reorderRoutinesSchema),
+                  responses: {
+                    204: noContent,
+                    400: errors[400],
+                    404: errors[404],
+                  },
+                },
+              ),
+            },
             "/routines/{id}": {
               parameters: [idParameter],
               patch: operation("Routines", "Rename a routine", {
@@ -823,6 +839,24 @@ export function buildOpenApiDocument() {
                   404: errors[404],
                 },
               }),
+            },
+            "/tasks/series/{repeatGroupId}/stop": {
+              parameters: [pathParameter("repeatGroupId", "uuid")],
+              post: operation(
+                "Tasks",
+                "Stop a repeating series after endDate: its unfinished copies after that day are removed, and every copy that stays (earlier, on endDate, or finished later) gets repeat none, so no client creates the copies again. The copies keep their repeatGroupId",
+                {
+                  requestBody: body(stopSeriesSchema),
+                  responses: {
+                    200: json(
+                      "What was removed and kept",
+                      ref("SeriesStopResult"),
+                    ),
+                    400: errors[400],
+                    404: errors[404],
+                  },
+                },
+              ),
             },
             "/tasks/bulk": {
               post: operation(

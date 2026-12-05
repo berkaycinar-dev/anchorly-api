@@ -103,3 +103,13 @@ export const bulkTasksSchema = z.strictObject({
     .min(1)
     .max(500),
 });
+
+export const seriesParams = z.object({ repeatGroupId: z.uuid() });
+
+export const stopSeriesSchema = z.strictObject({
+  endDate: z.iso
+    .date()
+    .describe(
+      "Last day of the series. Unfinished copies after it are removed; it and earlier copies stay",
+    ),
+});

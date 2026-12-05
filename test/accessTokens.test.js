@@ -366,8 +366,55 @@ describe("personal access tokens", () => {
         (await client.patch(`/routines/${routineId}`).send({ title: "Yoga" }))
           .status,
       ).toBe(200);
+      expect(
+        (
+          await client
+            .post("/routines/reorder")
+            .send({ orderedIds: [routineId] })
+        ).status,
+      ).toBe(204);
       expect((await client.delete(`/routines/${routineId}`)).status).toBe(204);
       expect((await client.delete(`/projects/${projectId}`)).status).toBe(204);
+    });
+
+    it("needs tasks:write to stop a repeating series", async () => {
+      const groupId = "c0ffee00-0000-4000-8000-000000000001";
+      const readOnly = withToken(
+        (await createToken({ scopes: ["tasks:read", "routines:read"] })).token,
+      );
+
+      expectError(
+        await readOnly
+          .post(`/tasks/series/${groupId}/stop`)
+          .send({ endDate: "2026-12-04" }),
+        403,
+        "INSUFFICIENT_SCOPE",
+      );
+      expectError(
+        await readOnly
+          .post("/routines/reorder")
+          .send({ orderedIds: [groupId] }),
+        403,
+        "INSUFFICIENT_SCOPE",
+      );
+
+      await db.insert(tasks).values({
+        userId: DEV_USER.id,
+        id: ownTaskId,
+        title: "Stretch",
+        date: "2026-12-05",
+        position: 0,
+        repeat: "daily",
+        repeatGroupId: groupId,
+      });
+
+      const writer = withToken((await createToken()).token);
+      const stopped = await writer
+        .post(`/tasks/series/${groupId}/stop`)
+        .send({ endDate: "2026-12-04" });
+
+      expect(stopped.status).toBe(200);
+      expect(stopped.body.removedIds).toEqual([ownTaskId]);
     });
 
     it("keeps write scopes from reading", async () => {

@@ -13,6 +13,7 @@ import {
   projectResponse,
   routineCheckResponse,
   routineResponse,
+  seriesStopResultResponse,
   settingsResponse,
   taskResponse,
 } from "../src/docs/responseSchemas.js";
@@ -124,12 +125,14 @@ describe("OpenAPI document", () => {
         "PATCH /projects/{id}",
         "DELETE /projects/{id}",
         "POST /routines",
+        "POST /routines/reorder",
         "PATCH /routines/{id}",
         "DELETE /routines/{id}",
         "PUT /routines/{id}/checks/{date}",
         "POST /tasks",
         "POST /tasks/reorder",
         "POST /tasks/bulk",
+        "POST /tasks/series/{repeatGroupId}/stop",
         "PATCH /tasks/{id}",
         "DELETE /tasks/{id}",
       ].sort(),
@@ -238,6 +241,9 @@ describe("documented response shapes", () => {
       title: "Write report",
       order: 0,
       projectId,
+      date: "2026-10-28",
+      repeat: "daily",
+      repeatGroupId: "c0ffee00-0000-4000-8000-000000000001",
       steps: [
         {
           id: "a3f1c2d4-0000-4000-8000-000000000001",
@@ -246,6 +252,9 @@ describe("documented response shapes", () => {
         },
       ],
     });
+    const stopped = await api
+      .post("/tasks/series/c0ffee00-0000-4000-8000-000000000001/stop")
+      .send({ endDate: "2026-10-28" });
     const bulk = await api.post("/tasks/bulk").send({
       operations: [
         { type: "update", id: taskId, patch: { title: "Final report" } },
@@ -285,6 +294,7 @@ describe("documented response shapes", () => {
     expect(() => taskResponse.parse(task.body)).not.toThrow();
     expect(() => bulkResultResponse.parse(bulk.body)).not.toThrow();
     expect(() => importResultResponse.parse(imported.body)).not.toThrow();
+    expect(() => seriesStopResultResponse.parse(stopped.body)).not.toThrow();
     expect(() => authSessionResponse.parse(registration.body)).not.toThrow();
     expect(() => errorResponse.parse(emailTaken.body)).not.toThrow();
     expect(() => authSessionResponse.parse(login.body)).not.toThrow();

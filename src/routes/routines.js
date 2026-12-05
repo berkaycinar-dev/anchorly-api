@@ -2,6 +2,7 @@ import { Router } from "express";
 import { validate } from "../middleware/validate.js";
 import {
   createRoutineSchema,
+  reorderRoutinesSchema,
   routineCheckParams,
   routineIdParams,
   setRoutineCheckSchema,
@@ -12,6 +13,7 @@ import {
   deleteRoutine,
   listRoutineChecks,
   listRoutines,
+  reorderRoutines,
   setRoutineCheck,
   updateRoutine,
 } from "../services/routinesService.js";
@@ -39,6 +41,20 @@ export function createRoutinesRouter({ db }) {
       );
 
       response.status(created ? 201 : 200).json(routine);
+    },
+  );
+
+  router.post(
+    "/reorder",
+    validate({ body: reorderRoutinesSchema }),
+    async (request, response) => {
+      await reorderRoutines(
+        db,
+        request.user.id,
+        request.validated.body.orderedIds,
+        request.clientTime,
+      );
+      response.status(204).end();
     },
   );
 

@@ -88,11 +88,11 @@ For scripts and tools (for example the [Anchorly MCP server](https://github.com/
 | Scope            | Allows                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------- |
 | `tasks:read`     | `GET /tasks`                                                                              |
-| `tasks:write`    | Create, change, reorder and delete tasks                                                  |
+| `tasks:write`    | Create, change, reorder and delete tasks, stop a repeating series                         |
 | `projects:read`  | `GET /projects`                                                                           |
 | `projects:write` | Create, rename, recolor and delete projects (tasks of a deleted project lose the project) |
 | `routines:read`  | `GET /routines`, `GET /routines/checks`                                                   |
-| `routines:write` | Create, rename and delete routines, check or uncheck a routine for a day                  |
+| `routines:write` | Create, rename, reorder and delete routines, check or uncheck a routine for a day         |
 
 A request outside the token's scopes gets `403 INSUFFICIENT_SCOPE`. Account, password, email, sessions, settings, export, import, logout and token management always need a signed-in session (`403 SESSION_REQUIRED`), so a token cannot create another token. Failed token attempts are limited per address (20 per 15 minutes), `last_used_at` is written at most every 5 minutes, and the token is never logged. The scope list lives in `src/constants/personalAccessTokens.js`, which also feeds the database `CHECK` and the request schema.
 
@@ -276,12 +276,16 @@ The server refuses to start when a value is missing or invalid, and says which o
 | `PATCH`, `DELETE /projects/{id}`                            | Rename and delete a project                                   |
 | `GET`, `POST /routines`                                     | List and create routines                                      |
 | `GET /routines/checks`                                      | List the checks of active routines                            |
+| `POST /routines/reorder`                                    | Save the display order of the routines                        |
 | `PATCH`, `DELETE /routines/{id}`                            | Rename and delete a routine                                   |
 | `PUT /routines/{id}/checks/{date}`                          | Check or uncheck a routine for a day                          |
 | `GET`, `POST /tasks`                                        | List and create tasks                                         |
 | `PATCH`, `DELETE /tasks/{id}`                               | Change and delete a task                                      |
 | `POST /tasks/reorder`                                       | Save the order after drag and drop                            |
 | `POST /tasks/bulk`                                          | Run several task operations in one transaction                |
+| `POST /tasks/series/{repeatGroupId}/stop`                   | Stop a repeating series after a day (see below)               |
+
+Repeating tasks are stored as one task per day with a shared `repeatGroupId`; the app creates the copies up to 120 days ahead and tops them up from the latest copy whose `repeat` is not `none`. Stopping a series with `{ "endDate": "YYYY-MM-DD" }` removes its unfinished copies after that day and sets `repeat` to `none` on every copy that stays (earlier ones, the end date itself and finished later ones), so no client creates them again. The copies keep `repeatGroupId`, so the series still shows in the archive. No migration: it uses the existing columns.
 
 The full description, with every field and error, is at `/docs` and `/openapi.json`.
 

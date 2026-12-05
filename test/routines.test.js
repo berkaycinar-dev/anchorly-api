@@ -198,6 +198,80 @@ describe("/routines", () => {
     });
   });
 
+  describe("POST /reorder", () => {
+    const thirdId = "0f6a3b2c-1d4e-4f5a-8b6c-7d8e9f0a1b2c";
+
+    beforeEach(async () => {
+      await createRoutine(waterId, "Water");
+      await createRoutine(readId, "Read");
+      await createRoutine(exerciseId, "Exercise");
+    });
+
+    function reorder(orderedIds) {
+      return api.post("/routines/reorder").send({ orderedIds });
+    }
+
+    async function listTitles() {
+      const response = await api.get("/routines");
+
+      return response.body.map((routine) => routine.title);
+    }
+
+    it("lists the routines in the new order", async () => {
+      const response = await reorder([exerciseId, waterId, readId]);
+
+      expect(response.status).toBe(204);
+      expect(await listTitles()).toEqual(["Exercise", "Water", "Read"]);
+    });
+
+    it("puts the routines left out after the listed ones in their old order", async () => {
+      await createRoutine(thirdId, "Walk");
+
+      const response = await reorder([readId, thirdId]);
+
+      expect(response.status).toBe(204);
+      expect(await listTitles()).toEqual(["Read", "Walk", "Water", "Exercise"]);
+    });
+
+    it("adds a new routine after the reordered ones", async () => {
+      await reorder([exerciseId, readId, waterId]);
+      await createRoutine(thirdId, "Walk");
+
+      expect(await listTitles()).toEqual(["Exercise", "Read", "Water", "Walk"]);
+    });
+
+    it("changes nothing when a routine is missing, deleted or foreign", async () => {
+      const foreignId = "5b8e2f4a-3c1d-4e6f-9a7b-8c9d0e1f2a3b";
+
+      await addOtherUserRoutine(foreignId, "Secret");
+      await api.delete(`/routines/${readId}`);
+
+      for (const extraId of [missingId, readId, foreignId]) {
+        const response = await reorder([exerciseId, waterId, extraId]);
+
+        expect(response.status).toBe(404);
+      }
+
+      expect(await listTitles()).toEqual(["Water", "Exercise"]);
+      expect((await readRoutineRow(otherUser.id, foreignId)).position).toBe(0);
+    });
+
+    it("rejects an empty, duplicated or malformed list", async () => {
+      const cases = [
+        { orderedIds: [] },
+        { orderedIds: [waterId, waterId] },
+        { orderedIds: ["not-a-uuid"] },
+        {},
+      ];
+
+      for (const body of cases) {
+        const response = await api.post("/routines/reorder").send(body);
+
+        expect(response.status).toBe(400);
+      }
+    });
+  });
+
   describe("DELETE /:id", () => {
     it("hides the routine but keeps its row", async () => {
       await createRoutine(waterId, "water");

@@ -85,14 +85,14 @@ Parola ya da refresh token tutmaması gereken betikler ve araçlar için (örne�
 2. Erişim token'ı gibi gönderilir: `Authorization: Bearer anc_…`.
 3. `DELETE /me/tokens/{id}` token'ı hemen iptal eder. Bir kullanıcının en fazla 10 aktif token'ı olabilir.
 
-| Kapsam           | İzin verdiği                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `tasks:read`     | `GET /tasks`                                                                                           |
-| `tasks:write`    | Görev ekleme, değiştirme, sıralama ve silme                                                            |
-| `projects:read`  | `GET /projects`                                                                                        |
-| `projects:write` | Proje ekleme, yeniden adlandırma, renk değiştirme ve silme (silinen projenin görevleri projesiz kalır) |
-| `routines:read`  | `GET /routines`, `GET /routines/checks`                                                                |
-| `routines:write` | Rutin ekleme, yeniden adlandırma ve silme, bir gün için rutini işaretleme veya işareti kaldırma        |
+| Kapsam           | İzin verdiği                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `tasks:read`     | `GET /tasks`                                                                                              |
+| `tasks:write`    | Görev ekleme, değiştirme, sıralama ve silme, tekrarlayan seriyi durdurma                                  |
+| `projects:read`  | `GET /projects`                                                                                           |
+| `projects:write` | Proje ekleme, yeniden adlandırma, renk değiştirme ve silme (silinen projenin görevleri projesiz kalır)    |
+| `routines:read`  | `GET /routines`, `GET /routines/checks`                                                                   |
+| `routines:write` | Rutin ekleme, yeniden adlandırma, sıralama ve silme, bir gün için rutini işaretleme veya işareti kaldırma |
 
 Kapsam dışındaki istek `403 INSUFFICIENT_SCOPE` alır. Hesap, parola, e-posta, oturumlar, ayarlar, dışa aktarma, içe aktarma, çıkış ve token yönetimi her zaman oturum ister (`403 SESSION_REQUIRED`); bu yüzden bir token başka token oluşturamaz. Başarısız token denemeleri adres başına sınırlıdır (15 dakikada 20), `last_used_at` en fazla 5 dakikada bir yazılır ve token hiçbir kayda düşmez. Kapsam listesi `src/constants/personalAccessTokens.js` içindedir; veritabanındaki `CHECK` ve istek şeması da buradan beslenir.
 
@@ -275,12 +275,16 @@ Bir değer eksik ya da geçersizse sunucu açılmaz ve hangisi olduğunu söyler
 | `PATCH`, `DELETE /projects/{id}`                            | Projeyi yeniden adlandırır ve siler                                      |
 | `GET`, `POST /routines`                                     | Rutinleri listeler ve ekler                                              |
 | `GET /routines/checks`                                      | Aktif rutinlerin işaretlerini listeler                                   |
+| `POST /routines/reorder`                                    | Rutinlerin görünüm sırasını kaydeder                                     |
 | `PATCH`, `DELETE /routines/{id}`                            | Rutini yeniden adlandırır ve siler                                       |
 | `PUT /routines/{id}/checks/{date}`                          | Bir rutini o gün için işaretler ya da işareti kaldırır                   |
 | `GET`, `POST /tasks`                                        | Görevleri listeler ve ekler                                              |
 | `PATCH`, `DELETE /tasks/{id}`                               | Görevi değiştirir ve siler                                               |
 | `POST /tasks/reorder`                                       | Sürükle-bırak sonrası sırayı kaydeder                                    |
 | `POST /tasks/bulk`                                          | Birden çok görev işlemini tek transaction'da çalıştırır                  |
+| `POST /tasks/series/{repeatGroupId}/stop`                   | Tekrarlayan seriyi bir günden sonra durdurur (aşağıya bakın)             |
+
+Tekrarlayan görevler, ortak bir `repeatGroupId` ile gün başına bir görev olarak saklanır; uygulama kopyaları 120 gün ileriye kadar oluşturur ve `repeat` değeri `none` olmayan en son kopyadan tamamlar. Seriyi `{ "endDate": "YYYY-MM-DD" }` ile durdurmak, o günden sonraki tamamlanmamış kopyaları kaldırır ve kalan her kopyada (öncekiler, bitiş günü ve sonradan tamamlanmış olanlar) `repeat` değerini `none` yapar; böylece hiçbir istemci kopyaları yeniden oluşturmaz. Kopyalar `repeatGroupId`'yi korur, seri arşivde görünmeye devam eder. Migration gerekmez, mevcut sütunlar kullanılır.
 
 Her alanı ve hatayı içeren tam tarif `/docs` ve `/openapi.json` adreslerinde.
 

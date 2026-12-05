@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { projects, tasks } from "../db/schema/index.js";
 import {
   conflictError,
@@ -11,6 +11,7 @@ import { toTask, toTaskColumns } from "../mappers/tasks.js";
 import { COMPLETED_AT_MESSAGE } from "../schemas/tasks.js";
 import {
   deletionTime,
+  latestUpdate,
   latestUpdatedAt,
   notNewerThan,
   stamp,
@@ -193,6 +194,64 @@ export async function reorderTasks(db, userId, orderedIds, clientTime = null) {
     if (result.rowCount !== orderedIds.length) {
       throw notFoundError("One or more tasks were not found");
     }
+  });
+}
+
+// Repeating tasks are stored as one task per day, linked by repeatGroupId,
+// and the app tops a series up to its horizon from the latest task whose
+// repeat is not "none". Stopping a series therefore removes its unfinished
+// copies after endDate and sets repeat to "none" on every copy that stays
+// (earlier ones, endDate itself and finished later ones), so no client
+// creates the copies again. The copies keep repeatGroupId, so the series
+// still shows in the archive. Same rule as stopSeries in the web app.
+export function stopSeries(db, userId, repeatGroupId, endDate, clientTime) {
+  const inSeries = and(
+    eq(tasks.userId, userId),
+    eq(tasks.repeatGroupId, repeatGroupId),
+    isNull(tasks.deletedAt),
+  );
+
+  return db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(inSeries)
+      .limit(1);
+
+    if (!found) {
+      throw notFoundError("Repeating series not found");
+    }
+
+    const removed = await tx
+      .update(tasks)
+      .set({ deletedAt: deletionTime(clientTime), ...stamp(clientTime) })
+      .where(
+        and(
+          inSeries,
+          eq(tasks.completed, false),
+          gt(tasks.date, endDate),
+          notNewerThan(tasks, clientTime),
+        ),
+      )
+      .returning({ id: tasks.id });
+
+    await tx
+      .update(tasks)
+      .set({ repeat: "none", ...latestUpdate(tasks, clientTime) })
+      .where(and(inSeries, ne(tasks.repeat, "none")));
+
+    const [{ kept }] = await tx
+      .select({ kept: sql`count(*)::int` })
+      .from(tasks)
+      .where(inSeries);
+
+    return {
+      repeatGroupId,
+      endDate,
+      removedCount: removed.length,
+      keptCount: kept,
+      removedIds: removed.map((row) => row.id),
+    };
   });
 }
 
