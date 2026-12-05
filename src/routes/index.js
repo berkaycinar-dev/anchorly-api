@@ -15,8 +15,16 @@ export const RESOURCE_ROUTERS = [
   ["/me/settings", createSettingsRouter, null],
   ["/me/tokens", createAccessTokensRouter, null],
   ["/import", createImportRouter, null],
-  ["/projects", createProjectsRouter, { read: "projects:read" }],
-  ["/routines", createRoutinesRouter, { read: "routines:read" }],
+  [
+    "/projects",
+    createProjectsRouter,
+    { read: "projects:read", write: "projects:write" },
+  ],
+  [
+    "/routines",
+    createRoutinesRouter,
+    { read: "routines:read", write: "routines:write" },
+  ],
   ["/tasks", createTasksRouter, { read: "tasks:read", write: "tasks:write" }],
   ["/me", createAccountRouter, null],
 ];

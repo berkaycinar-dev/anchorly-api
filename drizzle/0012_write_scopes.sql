@@ -1,0 +1,2 @@
+ALTER TABLE "personal_access_tokens" DROP CONSTRAINT "personal_access_tokens_scopes_check";--> statement-breakpoint
+ALTER TABLE "personal_access_tokens" ADD CONSTRAINT "personal_access_tokens_scopes_check" CHECK (cardinality("personal_access_tokens"."scopes") > 0 and "personal_access_tokens"."scopes" <@ array['tasks:read', 'tasks:write', 'projects:read', 'projects:write', 'routines:read', 'routines:write']::text[]);

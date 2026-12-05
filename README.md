@@ -26,7 +26,7 @@ The REST API behind [Anchorly](https://github.com/berkaycinar-dev/Anchorly), a t
 - **Account management:** change the display name, password and email address (confirmed with a link sent to the new address; the old address is told about the change), list active sessions and sign out one or all other devices, download all data as JSON, delete the account.
 - **Breached passwords are refused:** new passwords are checked against [Have I Been Pwned](https://haveibeenpwned.com/Passwords) with k-anonymity, so only the first 5 characters of the SHA-1 hash leave the server. If the service cannot be reached, the check is skipped and logged.
 - **Terms acceptance:** sign-up requires `acceptTerms: true` and stores the server's terms version (`src/constants/legal.js`) with the time. The user object has `termsAccepted`; when the version changes it turns `false` and `POST /me/terms` records the new acceptance.
-- **Personal access tokens** for scripts and tools such as an MCP server: `anc_…` tokens with scopes (`tasks:read`, `tasks:write`, `projects:read`, `routines:read`) and an optional lifetime, created and revoked under `/me/tokens` with a signed-in session (see [Personal access tokens](#personal-access-tokens)).
+- **Personal access tokens** for scripts and tools such as an MCP server: `anc_…` tokens with scopes (`tasks:read`, `tasks:write`, `projects:read`, `projects:write`, `routines:read`, `routines:write`) and an optional lifetime, created and revoked under `/me/tokens` with a signed-in session (see [Personal access tokens](#personal-access-tokens)).
 - **Rate limits** on sign-in, sign-up, token, password and email endpoints, counted per address and, where it matters, per email or per user, plus 600 requests per 15 minutes per user on every data endpoint. Counters are stored in PostgreSQL, so they survive restarts.
 
 **Data**
@@ -85,12 +85,14 @@ For scripts and tools (for example the [Anchorly MCP server](https://github.com/
 2. Send it like an access token: `Authorization: Bearer anc_…`.
 3. `DELETE /me/tokens/{id}` revokes it at once. A user can have at most 10 active tokens.
 
-| Scope           | Allows                                   |
-| --------------- | ---------------------------------------- |
-| `tasks:read`    | `GET /tasks`                             |
-| `tasks:write`   | Create, change, reorder and delete tasks |
-| `projects:read` | `GET /projects`                          |
-| `routines:read` | `GET /routines`, `GET /routines/checks`  |
+| Scope            | Allows                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `tasks:read`     | `GET /tasks`                                                                              |
+| `tasks:write`    | Create, change, reorder and delete tasks                                                  |
+| `projects:read`  | `GET /projects`                                                                           |
+| `projects:write` | Create, rename, recolor and delete projects (tasks of a deleted project lose the project) |
+| `routines:read`  | `GET /routines`, `GET /routines/checks`                                                   |
+| `routines:write` | Create, rename and delete routines, check or uncheck a routine for a day                  |
 
 A request outside the token's scopes gets `403 INSUFFICIENT_SCOPE`. Account, password, email, sessions, settings, export, import, logout and token management always need a signed-in session (`403 SESSION_REQUIRED`), so a token cannot create another token. Failed token attempts are limited per address (20 per 15 minutes), `last_used_at` is written at most every 5 minutes, and the token is never logged. The scope list lives in `src/constants/personalAccessTokens.js`, which also feeds the database `CHECK` and the request schema.
 

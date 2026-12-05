@@ -71,6 +71,7 @@ describe("database schema", () => {
       });
 
     await token("ok", ["tasks:read", "routines:read"]);
+    await token("writes", ["projects:write", "routines:write"]);
     await expectDatabaseError(
       token("unknown", ["account:write"]),
       CHECK_VIOLATION,

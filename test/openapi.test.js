@@ -136,6 +136,41 @@ describe("OpenAPI document", () => {
     );
   });
 
+  it("names the personal access token scope of every data operation", () => {
+    const document = buildOpenApiDocument();
+    const scopes = {};
+
+    for (const [path, item] of Object.entries(document.paths)) {
+      for (const method of HTTP_METHODS.filter((name) => item[name])) {
+        const scope = item[method]["x-access-token-scope"];
+
+        if (scope) {
+          scopes[`${method.toUpperCase()} ${path}`] = scope;
+        }
+      }
+    }
+
+    expect(scopes).toMatchObject({
+      "GET /projects": "projects:read",
+      "POST /projects": "projects:write",
+      "PATCH /projects/{id}": "projects:write",
+      "DELETE /projects/{id}": "projects:write",
+      "GET /routines": "routines:read",
+      "GET /routines/checks": "routines:read",
+      "POST /routines": "routines:write",
+      "PATCH /routines/{id}": "routines:write",
+      "DELETE /routines/{id}": "routines:write",
+      "PUT /routines/{id}/checks/{date}": "routines:write",
+      "POST /tasks": "tasks:write",
+    });
+    expect(
+      Object.keys(scopes).filter(
+        (operation) =>
+          operation.includes(" /me") || operation.includes(" /import"),
+      ),
+    ).toEqual([]);
+  });
+
   it("shows the real range of the access token lifetime", () => {
     const property =
       buildOpenApiDocument().components.schemas.AuthSession.properties
