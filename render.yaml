@@ -28,3 +28,8 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      # OAuth and /mcp for Claude custom connectors: this API's public
+      # address, such as https://anchorly-api-sssx.onrender.com. Leave empty
+      # to keep them off.
+      - key: OAUTH_ISSUER
+        sync: false

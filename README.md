@@ -96,6 +96,29 @@ For scripts and tools (for example the [Anchorly MCP server](https://github.com/
 
 A request outside the token's scopes gets `403 INSUFFICIENT_SCOPE`. Account, password, email, sessions, settings, export, import, logout and token management always need a signed-in session (`403 SESSION_REQUIRED`), so a token cannot create another token. Failed token attempts are limited per address (20 per 15 minutes), `last_used_at` is written at most every 5 minutes, and the token is never logged. The scope list lives in `src/constants/personalAccessTokens.js`, which also feeds the database `CHECK` and the request schema.
 
+### OAuth for remote MCP clients
+
+Claude on the web, desktop and mobile adds Anchorly as a custom connector with the address `<OAUTH_ISSUER>/mcp` and signs in with OAuth 2.1 instead of a pasted token. This API is both the authorization server and the protected resource: it serves the tools of the [anchorly-mcp](https://github.com/berkaycinar-dev/anchorly-mcp) package (a git dependency, the same tools as its stdio server) over Streamable HTTP. It is off unless `OAUTH_ISSUER` is set.
+
+- `POST /mcp` takes only an OAuth access token issued for `<OAUTH_ISSUER>/mcp`; anything else gets `401` with `WWW-Authenticate: Bearer resource_metadata="<OAUTH_ISSUER>/.well-known/oauth-protected-resource/mcp"`, which starts Claude's sign-in. The token is checked in-process against the database.
+- Stateless: every request gets a fresh MCP server bound to the caller. The tools call this API's own REST endpoints over loopback (`http://127.0.0.1:PORT`) with the same token, so validation, scopes, rate limits and last-write-wins behave as for any other client. `GET`/`DELETE /mcp` answer `405`.
+
+| Endpoint                                        | Purpose                                                                                                                                      |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server`   | RFC 8414 metadata                                                                                                                            |
+| `GET /.well-known/oauth-protected-resource/mcp` | RFC 9728 metadata of the `/mcp` resource                                                                                                     |
+| `POST /mcp`                                     | Remote MCP (Streamable HTTP, stateless)                                                                                                      |
+| `POST /oauth/register`                          | RFC 7591 dynamic client registration (public clients only)                                                                                   |
+| `GET /oauth/authorize`                          | Checks the client, redirect URI, PKCE (S256), scope and resource, then sends the browser to the app's consent page (`APP_URL/oauth/consent`) |
+| `GET`/`POST /oauth/consent`                     | Details of the signed request; the signed-in user's decision (session only)                                                                  |
+| `POST /oauth/token`                             | `authorization_code` and `refresh_token` grants (form encoded)                                                                               |
+| `POST /oauth/revoke`                            | RFC 7009 revocation                                                                                                                          |
+| `GET`/`DELETE /me/connections`                  | Connected apps in Settings; disconnecting ends the grant at once                                                                             |
+
+- Clients identify themselves with a Client ID Metadata Document from an allowed host (`OAUTH_CIMD_HOSTS`, default `claude.ai`) or by registering. Redirect URIs must be https or loopback; loopback ones match on any port (Claude Code).
+- A grant uses the personal access token scopes, so the same scope checks apply and account endpoints stay closed (`SESSION_REQUIRED`). Access tokens (`anco_…`) last 1 hour, refresh tokens (`ancr_…`) 30 days and rotate on every use; a replaced refresh token still works for 2 minutes, and after that its reuse ends the grant. A reused authorization code ends the grant it created. Only SHA-256 hashes are stored.
+- The authorization request travels to the consent page as a JWT signed with `JWT_SECRET` (10 minutes), so nothing is stored until the user approves. Responses carry `iss` (RFC 9207).
+
 Emails link to the frontend (`APP_URL/verify-email#token=…`, `APP_URL/reset-password#token=…`, `APP_URL/confirm-email#token=…`). See [Email delivery](#email-delivery) for how they are sent.
 
 ---
@@ -201,6 +224,8 @@ To check a running server from end to end, run `npm run smoke` in a second termi
 | `MAIL_FROM`                | `Anchorly <no-reply@anchorly.local>` | Sender address                                                                                                                                                  |
 | `RESEND_API_KEY`           | empty                                | Required when `MAIL_PROVIDER=resend`                                                                                                                            |
 | `APP_URL`                  | `http://localhost:5173`              | Frontend address used in email links                                                                                                                            |
+| `OAUTH_ISSUER`             | empty (OAuth off)                    | This API's public address, the OAuth issuer                                                                                                                     |
+| `OAUTH_CIMD_HOSTS`         | `claude.ai`                          | Comma-separated hosts whose Client ID Metadata Documents are fetched; empty turns the method off                                                                |
 
 The server refuses to start when a value is missing or invalid, and says which one.
 
