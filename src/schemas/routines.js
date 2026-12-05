@@ -21,3 +21,13 @@ export const updateRoutineSchema = z.strictObject({
 export const setRoutineCheckSchema = z.strictObject({
   checked: z.boolean(),
 });
+
+export const reorderRoutinesSchema = z.strictObject({
+  orderedIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: "Routine ids must be unique",
+    }),
+});

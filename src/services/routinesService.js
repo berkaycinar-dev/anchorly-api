@@ -1,7 +1,12 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { routineChecks, routines } from "../db/schema/index.js";
 import { conflictError, notFoundError } from "../lib/httpError.js";
-import { deletionTime, notNewerThan, stamp } from "./lastWriteWins.js";
+import {
+  deletionTime,
+  latestUpdatedAt,
+  notNewerThan,
+  stamp,
+} from "./lastWriteWins.js";
 
 function toRoutine(row) {
   return { id: row.id, title: row.title };
@@ -117,6 +122,55 @@ export async function updateRoutine(
   }
 
   return toRoutine(current);
+}
+
+// Listed routines take positions 0, 1, 2… in the given order; routines left
+// out (for example one added on another device) follow in their old order.
+export async function reorderRoutines(
+  db,
+  userId,
+  orderedIds,
+  clientTime = null,
+) {
+  const updatedAt = clientTime
+    ? latestUpdatedAt(routines, clientTime)
+    : sql`now()`;
+  const idArray = sql`array[${sql.join(
+    orderedIds.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::uuid[]`;
+
+  await db.transaction(async (tx) => {
+    const listed = await tx.execute(sql`
+      update ${routines}
+      set position = ordered.position - 1, updated_at = ${updatedAt}
+      from unnest(${idArray}) with ordinality as ordered(id, position)
+      where ${routines.userId} = ${userId}
+        and ${routines.id} = ordered.id
+        and ${routines.deletedAt} is null
+    `);
+
+    if (listed.rowCount !== orderedIds.length) {
+      throw notFoundError("One or more routines were not found");
+    }
+
+    await tx.execute(sql`
+      update ${routines}
+      set position = rest.position, updated_at = ${updatedAt}
+      from (
+        select id,
+          ${orderedIds.length} - 1
+            + row_number() over (order by position, id) as position
+        from ${routines}
+        where user_id = ${userId}
+          and deleted_at is null
+          and not (id = any(${idArray}))
+      ) as rest
+      where ${routines.userId} = ${userId}
+        and ${routines.id} = rest.id
+        and ${routines.position} <> rest.position
+    `);
+  });
 }
 
 export async function deleteRoutine(db, userId, id, clientTime = null) {

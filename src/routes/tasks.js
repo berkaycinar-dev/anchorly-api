@@ -4,6 +4,8 @@ import {
   bulkTasksSchema,
   createTaskSchema,
   reorderTasksSchema,
+  seriesParams,
+  stopSeriesSchema,
   taskIdParams,
   updateTaskSchema,
 } from "../schemas/tasks.js";
@@ -13,6 +15,7 @@ import {
   deleteTask,
   listTasks,
   reorderTasks,
+  stopSeries,
   updateTask,
 } from "../services/tasksService.js";
 
@@ -64,6 +67,22 @@ export function createTasksRouter({ db }) {
       );
 
       response.json({ results });
+    },
+  );
+
+  router.post(
+    "/series/:repeatGroupId/stop",
+    validate({ params: seriesParams, body: stopSeriesSchema }),
+    async (request, response) => {
+      const result = await stopSeries(
+        db,
+        request.user.id,
+        request.validated.params.repeatGroupId,
+        request.validated.body.endDate,
+        request.clientTime,
+      );
+
+      response.json(result);
     },
   );
 

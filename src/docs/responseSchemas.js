@@ -89,6 +89,14 @@ export const taskResponse = z.strictObject({
     .describe("Always empty until attachments get their own storage"),
 });
 
+export const seriesStopResultResponse = z.strictObject({
+  repeatGroupId: z.uuid(),
+  endDate: z.iso.date(),
+  removedCount: z.int().min(0),
+  keptCount: z.int().min(0),
+  removedIds: z.array(z.uuid()),
+});
+
 export const bulkResultResponse = z.strictObject({
   results: z.array(
     z.discriminatedUnion("type", [
@@ -225,6 +233,7 @@ export const RESPONSE_SCHEMAS = {
   RoutineCheck: routineCheckResponse,
   Task: taskResponse,
   BulkResult: bulkResultResponse,
+  SeriesStopResult: seriesStopResultResponse,
   ImportResult: importResultResponse,
   User: userResponse,
   AuthSession: authSessionResponse,
