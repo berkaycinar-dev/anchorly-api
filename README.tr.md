@@ -26,7 +26,7 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 - **Hesap yönetimi:** görünen adı, parolayı ve e-posta adresini değiştirme (yeni adrese giden bağlantıyla onaylanır; eski adrese bilgi verilir), aktif oturumları listeleme ve tek bir oturumu ya da diğer bütün cihazları kapatma, bütün verileri JSON olarak indirme, hesabı silme.
 - **Sızmış parolalar reddedilir:** yeni parolalar k-anonimlikle [Have I Been Pwned](https://haveibeenpwned.com/Passwords) listesinde aranır; sunucudan yalnızca SHA-1 özetinin ilk 5 karakteri çıkar. Servise ulaşılamazsa kontrol atlanır ve günlüğe yazılır.
 - **Koşulların kabulü:** kayıt `acceptTerms: true` ister ve sunucudaki koşul sürümünü (`src/constants/legal.js`) zamanıyla birlikte kaydeder. Kullanıcı nesnesinde `termsAccepted` vardır; sürüm değişince `false` olur ve `POST /me/terms` yeni kabulü kaydeder.
-- **Kişisel erişim token'ları:** betikler ve MCP sunucusu gibi araçlar için. Kapsamlı (`tasks:read`, `tasks:write`, `projects:read`, `routines:read`) ve isteğe bağlı süreli `anc_…` token'lar; oturum açılmışken `/me/tokens` altında oluşturulur ve iptal edilir (bkz. [Kişisel erişim token'ları](#kişisel-erişim-tokenları)).
+- **Kişisel erişim token'ları:** betikler ve MCP sunucusu gibi araçlar için. Kapsamlı (`tasks:read`, `tasks:write`, `projects:read`, `projects:write`, `routines:read`, `routines:write`) ve isteğe bağlı süreli `anc_…` token'lar; oturum açılmışken `/me/tokens` altında oluşturulur ve iptal edilir (bkz. [Kişisel erişim token'ları](#kişisel-erişim-tokenları)).
 - **İstek sınırları:** giriş, kayıt, token, parola ve e-posta uç noktalarında; adres başına ve gerektiği yerde e-posta ya da kullanıcı başına sayılır. Ayrıca bütün veri uç noktalarında kullanıcı başına 15 dakikada 600 istek. Sayaçlar PostgreSQL'de tutulur, sunucu yeniden başlayınca sıfırlanmaz.
 
 **Veriler**
@@ -85,12 +85,14 @@ Parola ya da refresh token tutmaması gereken betikler ve araçlar için (örne�
 2. Erişim token'ı gibi gönderilir: `Authorization: Bearer anc_…`.
 3. `DELETE /me/tokens/{id}` token'ı hemen iptal eder. Bir kullanıcının en fazla 10 aktif token'ı olabilir.
 
-| Kapsam          | İzin verdiği                                |
-| --------------- | ------------------------------------------- |
-| `tasks:read`    | `GET /tasks`                                |
-| `tasks:write`   | Görev ekleme, değiştirme, sıralama ve silme |
-| `projects:read` | `GET /projects`                             |
-| `routines:read` | `GET /routines`, `GET /routines/checks`     |
+| Kapsam           | İzin verdiği                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `tasks:read`     | `GET /tasks`                                                                                           |
+| `tasks:write`    | Görev ekleme, değiştirme, sıralama ve silme                                                            |
+| `projects:read`  | `GET /projects`                                                                                        |
+| `projects:write` | Proje ekleme, yeniden adlandırma, renk değiştirme ve silme (silinen projenin görevleri projesiz kalır) |
+| `routines:read`  | `GET /routines`, `GET /routines/checks`                                                                |
+| `routines:write` | Rutin ekleme, yeniden adlandırma ve silme, bir gün için rutini işaretleme veya işareti kaldırma        |
 
 Kapsam dışındaki istek `403 INSUFFICIENT_SCOPE` alır. Hesap, parola, e-posta, oturumlar, ayarlar, dışa aktarma, içe aktarma, çıkış ve token yönetimi her zaman oturum ister (`403 SESSION_REQUIRED`); bu yüzden bir token başka token oluşturamaz. Başarısız token denemeleri adres başına sınırlıdır (15 dakikada 20), `last_used_at` en fazla 5 dakikada bir yazılır ve token hiçbir kayda düşmez. Kapsam listesi `src/constants/personalAccessTokens.js` içindedir; veritabanındaki `CHECK` ve istek şeması da buradan beslenir.
 

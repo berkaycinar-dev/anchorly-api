@@ -7,7 +7,9 @@ export const ACCESS_TOKEN_SCOPES = [
   "tasks:read",
   "tasks:write",
   "projects:read",
+  "projects:write",
   "routines:read",
+  "routines:write",
 ];
 
 export const ACCESS_TOKEN_PREFIX = "anc_";

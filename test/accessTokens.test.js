@@ -313,6 +313,80 @@ describe("personal access tokens", () => {
       expect(await db.select().from(projects)).toEqual([]);
       expect(await db.select().from(routines)).toEqual([]);
     });
+
+    it("lets write scopes change projects and check routines", async () => {
+      const created = await createToken({
+        scopes: ["projects:write", "routines:write"],
+      });
+      const client = withToken(created.token);
+      const projectId = "0c7d3c1e-5d8b-4e4c-9f3a-2b6f1a9d8e71";
+      const routineId = "a3f1c2d4-6b7e-4f80-9a1b-2c3d4e5f6a7b";
+
+      const project = await client
+        .post("/projects")
+        .send({ id: projectId, name: "From a token", color: "indigo" });
+
+      expect(project.status).toBe(201);
+      expect(project.body).toEqual({
+        id: projectId,
+        name: "From a token",
+        color: "indigo",
+      });
+
+      const renamed = await client
+        .patch(`/projects/${projectId}`)
+        .send({ name: "Renamed" });
+
+      expect(renamed.status).toBe(200);
+      expect(renamed.body.name).toBe("Renamed");
+
+      const routine = await client
+        .post("/routines")
+        .send({ id: routineId, title: "Stretch" });
+
+      expect(routine.status).toBe(201);
+
+      const check = await client
+        .put(`/routines/${routineId}/checks/2026-12-04`)
+        .send({ checked: true });
+
+      expect(check.status).toBe(200);
+      expect(check.body).toEqual({
+        routineId,
+        date: "2026-12-04",
+        checked: true,
+      });
+
+      const uncheck = await client
+        .put(`/routines/${routineId}/checks/2026-12-04`)
+        .send({ checked: false });
+
+      expect(uncheck.body.checked).toBe(false);
+      expect(
+        (await client.patch(`/routines/${routineId}`).send({ title: "Yoga" }))
+          .status,
+      ).toBe(200);
+      expect((await client.delete(`/routines/${routineId}`)).status).toBe(204);
+      expect((await client.delete(`/projects/${projectId}`)).status).toBe(204);
+    });
+
+    it("keeps write scopes from reading", async () => {
+      const created = await createToken({
+        scopes: ["projects:write", "routines:write"],
+      });
+      const client = withToken(created.token);
+
+      for (const path of ["/projects", "/routines", "/routines/checks"]) {
+        const response = await client.get(path);
+
+        expectError(response, 403, "INSUFFICIENT_SCOPE");
+        expect(response.body.error.message).toContain(
+          path === "/projects" ? "projects:read" : "routines:read",
+        );
+      }
+
+      expectError(await client.get("/tasks"), 403, "INSUFFICIENT_SCOPE");
+    });
   });
 
   describe("endpoints closed to tokens", () => {
