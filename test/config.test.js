@@ -1,5 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
+  isProduction,
   loadAuthConfig,
   loadConfig,
   loadMailConfig,
@@ -260,5 +262,132 @@ describe("loadOAuthConfig", () => {
     expect(() =>
       loadOAuthConfig({ OAUTH_ISSUER: "https://api.example.com#x" }),
     ).toThrow(/OAUTH_ISSUER/);
+  });
+});
+
+describe("production checks", () => {
+  const randomSecret = "q8Vt3LzR1mXc7NwP0bYh5KfJ2sGd9AeU4oIi6Ty";
+  const safeEnvironment = {
+    NODE_ENV: "production",
+    JWT_SECRET: randomSecret,
+    AUTH_COOKIE_SECURE: "true",
+    MAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_key",
+    APP_URL: "https://anchorly.example.com",
+  };
+
+  it("knows production only from NODE_ENV=production", () => {
+    expect(isProduction({ NODE_ENV: "production" })).toBe(true);
+    expect(isProduction({ NODE_ENV: " production " })).toBe(true);
+    expect(isProduction({ NODE_ENV: "development" })).toBe(false);
+    expect(isProduction({ NODE_ENV: "test" })).toBe(false);
+    expect(isProduction({})).toBe(false);
+  });
+
+  it("accepts safe production settings", () => {
+    expect(loadAuthConfig(safeEnvironment).cookieSecure).toBe(true);
+    expect(loadMailConfig(safeEnvironment)).toMatchObject({
+      provider: "resend",
+      appUrl: "https://anchorly.example.com",
+    });
+  });
+
+  it("refuses an insecure refresh cookie in production", () => {
+    expect(() =>
+      loadAuthConfig({ ...safeEnvironment, AUTH_COOKIE_SECURE: "false" }),
+    ).toThrow(/AUTH_COOKIE_SECURE must be true in production/);
+  });
+
+  it("refuses weak or default secrets in production", () => {
+    for (const secret of [
+      "x".repeat(32),
+      "abababababababababababababababab",
+      "my-very-long-production-secret-value-1234",
+      "Anchorly-2026-really-long-key-for-tokens",
+      "PASSWORD_password_PASSWORD_password_1234",
+    ]) {
+      expect(
+        () => loadAuthConfig({ ...safeEnvironment, JWT_SECRET: secret }),
+        secret,
+      ).toThrow(/JWT_SECRET/);
+    }
+  });
+
+  it("still refuses short and placeholder secrets in production", () => {
+    expect(() =>
+      loadAuthConfig({ ...safeEnvironment, JWT_SECRET: "x".repeat(31) }),
+    ).toThrow(/at least 32 characters/);
+    expect(() =>
+      loadAuthConfig({
+        ...safeEnvironment,
+        JWT_SECRET: "change_me_to_a_random_string_of_at_least_32_characters",
+      }),
+    ).toThrow(/JWT_SECRET/);
+  });
+
+  it("refuses the console mailer in production", () => {
+    expect(() =>
+      loadMailConfig({ ...safeEnvironment, MAIL_PROVIDER: "console" }),
+    ).toThrow(/MAIL_PROVIDER=console only prints emails/);
+    expect(() =>
+      loadMailConfig({
+        NODE_ENV: "production",
+        APP_URL: "https://anchorly.example.com",
+      }),
+    ).toThrow(/MAIL_PROVIDER/);
+  });
+
+  it("refuses an app url that is not https in production", () => {
+    expect(() =>
+      loadMailConfig({ ...safeEnvironment, APP_URL: "http://anchorly.app" }),
+    ).toThrow(/APP_URL must be an https address in production/);
+    expect(() =>
+      loadMailConfig({ ...safeEnvironment, APP_URL: undefined }),
+    ).toThrow(/APP_URL/);
+  });
+
+  it("names every unsafe setting at once", () => {
+    let message = "";
+
+    try {
+      loadMailConfig({ NODE_ENV: "production" });
+    } catch (error) {
+      message = error.message;
+    }
+
+    expect(message).toMatch(/MAIL_PROVIDER/);
+    expect(message).toMatch(/APP_URL/);
+  });
+
+  it("keeps the development defaults outside production", () => {
+    for (const NODE_ENV of [undefined, "development", "test"]) {
+      expect(
+        loadAuthConfig({
+          NODE_ENV,
+          JWT_SECRET: "x".repeat(32),
+          AUTH_COOKIE_SECURE: "false",
+        }).cookieSecure,
+      ).toBe(false);
+      expect(loadMailConfig({ NODE_ENV }).provider).toBe("console");
+    }
+  });
+});
+
+describe("seed script", () => {
+  it("refuses to add the development user in production", () => {
+    const result = spawnSync(process.execPath, ["scripts/seed.js"], {
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        DATABASE_URL: "postgres://nobody@127.0.0.1:1/never_used",
+      },
+      encoding: "utf8",
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toMatch(
+      /Refusing to seed the development user in production/,
+    );
+    expect(result.stdout).not.toMatch(/Development user ready/);
   });
 });

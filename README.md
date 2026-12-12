@@ -81,7 +81,7 @@ The REST API behind [Anchorly](https://github.com/berkaycinar-dev/Anchorly), a t
 
 For scripts and tools (for example the [Anchorly MCP server](https://github.com/berkaycinar-dev/anchorly-mcp)) that should not hold a password or a refresh token.
 
-1. With a signed-in session, `POST /me/tokens` with a name, scopes and an optional `expiresInDays` (7, 30, 90 or 365; `null` never expires). The response contains the full token once; the server keeps only its SHA-256 hash and the first characters (`prefix`) for display.
+1. With a signed-in session, `POST /me/tokens` with a name, scopes and an optional `expiresInDays` (7, 30, 90 or 365, default 90; `null` never expires). The response contains the full token once; the server keeps only its SHA-256 hash and the first characters (`prefix`) for display.
 2. Send it like an access token: `Authorization: Bearer anc_…`.
 3. `DELETE /me/tokens/{id}` revokes it at once. A user can have at most 10 active tokens.
 
@@ -211,6 +211,7 @@ To check a running server from end to end, run `npm run smoke` in a second termi
 
 | Variable                   | Default                              | Purpose                                                                                                                                                         |
 | -------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                 | empty                                | `production` turns on the production checks below (Render sets it in `render.yaml`)                                                                             |
 | `PORT`                     | `3000`                               | Port of the server                                                                                                                                              |
 | `DATABASE_URL`             | required                             | PostgreSQL connection string                                                                                                                                    |
 | `TRUST_PROXY`              | empty (off)                          | Number of proxies in front of the API (`1` behind one load balancer). Needed for correct client addresses in rate limits. `true` and address lists are rejected |
@@ -228,6 +229,8 @@ To check a running server from end to end, run `npm run smoke` in a second termi
 | `OAUTH_CIMD_HOSTS`         | `claude.ai`                          | Comma-separated hosts whose Client ID Metadata Documents are fetched; empty turns the method off                                                                |
 
 The server refuses to start when a value is missing or invalid, and says which one.
+
+With `NODE_ENV=production` it also refuses settings that are only safe on a developer's machine: `AUTH_COOKIE_SECURE` other than `true`, an `APP_URL` that is not `https`, `MAIL_PROVIDER=console`, and a `JWT_SECRET` that looks hand-typed (a word such as `secret` or `change_me`, or fewer than 16 different characters). `npm run db:seed` refuses to run there. Development and tests behave as before.
 
 ---
 

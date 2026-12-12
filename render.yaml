@@ -10,6 +10,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Turns on the start-up checks for unsafe settings (see src/config.js).
+      - key: NODE_ENV
+        value: production
       - key: DATABASE_URL
         sync: false
       - key: APP_URL

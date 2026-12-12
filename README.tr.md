@@ -81,7 +81,7 @@ Görev ve alışkanlık takip uygulaması [Anchorly](https://github.com/berkayci
 
 Parola ya da refresh token tutmaması gereken betikler ve araçlar için (örneğin [Anchorly MCP sunucusu](https://github.com/berkaycinar-dev/anchorly-mcp)).
 
-1. Oturum açılmışken `POST /me/tokens`; ad, kapsamlar ve isteğe bağlı `expiresInDays` (7, 30, 90 ya da 365; `null` süresizdir) gönderilir. Yanıt token'ın tamamını bir kez içerir; sunucu yalnızca SHA-256 özetini ve gösterim için ilk karakterlerini (`prefix`) saklar.
+1. Oturum açılmışken `POST /me/tokens`; ad, kapsamlar ve isteğe bağlı `expiresInDays` (7, 30, 90 ya da 365, varsayılan 90; `null` süresizdir) gönderilir. Yanıt token'ın tamamını bir kez içerir; sunucu yalnızca SHA-256 özetini ve gösterim için ilk karakterlerini (`prefix`) saklar.
 2. Erişim token'ı gibi gönderilir: `Authorization: Bearer anc_…`.
 3. `DELETE /me/tokens/{id}` token'ı hemen iptal eder. Bir kullanıcının en fazla 10 aktif token'ı olabilir.
 
@@ -211,6 +211,7 @@ http://localhost:3000/docs adresinde `POST /auth/login` ile `dev@anchorly.local`
 
 | Değişken                   | Varsayılan                           | Amaç                                                                                                                                                                 |
 | -------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                 | boş                                  | `production` aşağıdaki üretim denetimlerini açar (Render'da `render.yaml` ayarlar)                                                                                   |
 | `PORT`                     | `3000`                               | Sunucunun portu                                                                                                                                                      |
 | `DATABASE_URL`             | zorunlu                              | PostgreSQL bağlantı adresi                                                                                                                                           |
 | `TRUST_PROXY`              | boş (kapalı)                         | API'nin önündeki proxy sayısı (tek bir yük dengeleyicinin arkasında `1`). İstek sınırlarında doğru istemci adresi için gerekli. `true` ve adres listeleri reddedilir |
@@ -228,6 +229,8 @@ http://localhost:3000/docs adresinde `POST /auth/login` ile `dev@anchorly.local`
 | `OAUTH_CIMD_HOSTS`         | `claude.ai`                          | Client ID Metadata Document'ları alınan sunucular (virgülle); boş bırakılırsa bu yöntem kapanır                                                                      |
 
 Bir değer eksik ya da geçersizse sunucu açılmaz ve hangisi olduğunu söyler.
+
+`NODE_ENV=production` iken yalnızca geliştirici makinesinde güvenli olan ayarlarla da açılmaz: `true` olmayan `AUTH_COOKIE_SECURE`, `https` olmayan `APP_URL`, `MAIL_PROVIDER=console` ve elle yazılmış görünen bir `JWT_SECRET` (`secret`, `change_me` gibi bir sözcük ya da 16'dan az farklı karakter). `npm run db:seed` orada çalışmaz. Geliştirme ve testte davranış değişmez.
 
 ---
 

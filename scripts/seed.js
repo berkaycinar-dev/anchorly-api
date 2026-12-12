@@ -1,12 +1,12 @@
 import { DEV_USER, DEV_USER_PASSWORD } from "../src/constants/devUser.js";
-import { loadConfig, loadEnvFile } from "../src/config.js";
+import { isProduction, loadConfig, loadEnvFile } from "../src/config.js";
 import { createDatabase } from "../src/db/client.js";
 import { seedDevUser } from "../src/db/seedDevUser.js";
 import { hashPassword } from "../src/lib/password.js";
 
 loadEnvFile();
 
-if (process.env.NODE_ENV === "production") {
+if (isProduction()) {
   throw new Error("Refusing to seed the development user in production");
 }
 
