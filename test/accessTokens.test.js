@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { DEV_USER } from "../src/constants/devUser.js";
 import {
   ACCESS_TOKEN_SCOPES,
+  DEFAULT_ACCESS_TOKEN_EXPIRY_DAYS,
   MAX_ACTIVE_ACCESS_TOKENS,
 } from "../src/constants/personalAccessTokens.js";
 import {
@@ -102,8 +103,16 @@ describe("personal access tokens", () => {
       expect(JSON.stringify(row)).not.toContain(created.token);
     });
 
-    it("creates tokens that never expire when no lifetime is given", async () => {
+    it("gives tokens the default lifetime when none is given", async () => {
       const created = await createToken();
+
+      expect(
+        new Date(created.expiresAt) - new Date(created.createdAt),
+      ).toBeCloseTo(DEFAULT_ACCESS_TOKEN_EXPIRY_DAYS * DAY_IN_MS, -4);
+    });
+
+    it("creates tokens that never expire only when asked with null", async () => {
+      const created = await createToken({ expiresInDays: null });
 
       expect(created.expiresAt).toBeNull();
     });
